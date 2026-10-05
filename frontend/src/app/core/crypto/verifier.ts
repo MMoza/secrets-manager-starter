@@ -1,4 +1,4 @@
-import { Service } from '@angular/core';
+import { Service, inject } from '@angular/core';
 import type { KdfParams } from '../../shared/models/auth.models';
 
 /**
@@ -26,6 +26,7 @@ export class Verifier {
       };
 
       worker.postMessage({
+        op: 'verifier',
         password,
         salt: kdf.salt,
         memory: kdf.memory,

@@ -1,4 +1,5 @@
 import { argon2id } from 'hash-wasm';
+import { base64ToBytes, bytesToBase64 } from './base64';
 
 /**
  * Derivación del verificador de autenticación (ADR-004) con Argon2id
@@ -38,19 +39,3 @@ export async function deriveVerifier(input: VerifierInput): Promise<string> {
   return bytesToBase64(hash);
 }
 
-function base64ToBytes(value: string): Uint8Array {
-  const binary = atob(value);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  return btoa(binary);
-}
