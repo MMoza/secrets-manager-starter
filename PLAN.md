@@ -13,20 +13,20 @@
 
 Objetivos de aprendizaje:
 
-- [ ] Crear proyecto Symfony
-- [ ] Entender estructura
-- [ ] Routing
-- [ ] Controllers
-- [ ] Dependency Injection
-- [ ] Services
-- [ ] Configuration
-- [ ] Environment variables
-- [ ] Symfony Profiler
-- [ ] Console
+- [x] Crear proyecto Symfony
+- [x] Entender estructura
+- [x] Routing
+- [x] Controllers
+- [x] Dependency Injection
+- [x] Services
+- [x] Configuration
+- [x] Environment variables
+- [x] Symfony Profiler
+- [x] Console
 
 Resultado:
 
-API mínima funcionando.
+API mínima funcionando. ✅ `GET /api/health` + tests verdes.
 
 ## Phase 2 — Persistence
 

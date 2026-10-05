@@ -12,7 +12,7 @@
 
 ## Backend
 
-- [ ] Symfony bootstrap
+- [x] Symfony bootstrap
 - [ ] Domain skeleton
 - [ ] Application skeleton
 - [ ] Doctrine

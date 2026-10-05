@@ -1,9 +1,12 @@
 # Symfony
 /vendor/
 /var/
-/.env
-.env.local
-.env.*.local
+/.env.local
+/.env.local.php
+/.env.*.local
+/config/secrets/prod/prod.decrypt.private.php
+/public/bundles/
+/.phpunit.cache/
 
 # Angular
 /node_modules/
@@ -22,5 +25,8 @@
 *.pem
 *.key
 *.crt
-.env.*
-!.env.example
+
+###> phpunit/phpunit ###
+/phpunit.xml
+/.phpunit.cache/
+###< phpunit/phpunit ###

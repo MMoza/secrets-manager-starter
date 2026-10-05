@@ -1,0 +1,47 @@
+# Development Log — Phase 1: Symfony Foundation
+
+Un archivo por fase de `PLAN.md`. Las fases completadas se cierran y no se tocan.
+
+Plantilla fija para cada entrada:
+
+- **Qué hice**
+- **Qué aprendí**
+- **Bloqueos**
+- **Siguiente paso**
+
+---
+
+## 2026-10-05 — Bootstrap, API mínima y primeros tests
+
+### Qué hice
+
+- Creé el proyecto con `symfony new` (skeleton mínimo, **Symfony 8.1.8** sobre PHP 8.4) en un directorio temporal y lo moví a la raíz del repo (sin tocar nuestro `.git`), haciendo merge del `.gitignore`: ahora `.env` se commitea con defaults (convención Symfony/AGENTS) y solo los `.local` van ignorados.
+- Estructura resultante: `bin/ config/ public/ src/ var/ vendor/ tests/` + `composer.json`, `symfony.lock`, `AGENTS.md`.
+- Primer código (controller delgado + servicio con DI):
+  - `src/Controller/HealthController.php` — `#[Route('/api/health')]`, extiende `AbstractController`, delega en el servicio.
+  - `src/Service/HealthService.php` — inyecta `%env(APP_NAME)%` (runtime) y `%kernel.environment%` (compile-time) con `#[Autowire]`.
+- Instalé con recipes (no a mano): `symfony/web-profiler-bundle`, `symfony/test-pack` (PHPUnit 13), `monolog/monolog` + `symfony/monolog-bundle`.
+- Verificado:
+  - `GET /api/health` → `200` con JSON de status.
+  - `lint:container`, `debug:router`, `debug:container --show-arguments`.
+  - Profiler: token `X-Debug-Token` → panel router muestra `api_health`.
+  - `var/log/dev.log` registra `Matched route "api_health"`.
+  - **`php bin/phpunit` → 2 tests, 7 assertions OK** (200 JSON y 405 en POST).
+- `PLAN.md`: Phase 1 completada (10/10). `TODO.md`: Symfony bootstrap completado.
+
+### Qué aprendí
+
+- **`%env()%` vs parámetros:** `debug:container` muestra el primer argumento como `%env(APP_NAME)%` (se resuelve en runtime) y el segundo ya compilado como `dev` — misma inyección, momento de resolución distinto.
+- **Error 1:** un valor con espacios en `.env` rompe el arranque entero (`A value containing spaces must be surrounded by quotes`) — el parser falla antes de que exista cualquier punto de entrada.
+- **`monolog/monolog` ≠ logging en Symfony:** la librería sola no registra nada; hace falta `symfony/monolog-bundle` (recipe) para que aparezca `config/packages/monolog.yaml` y el bundle en `bundles.php`. Diferencia entre librería e integración.
+- **Añadir bundles por Flex, no a mano** (AGENTS): `composer require` → recipe → config generada. No toqué `bundles.php` yo mismo.
+- **El profiler no tiene API JSON** en 8.1 (`/_profiler/{token}.json` devuelve HTML) — se inspecciona por panel o en el navegador (`/_profiler`).
+- El contenedor se compila: por eso mover el proyecto exigió `cache:clear` (la caché tenía rutas absolutas del directorio temporal).
+
+### Bloqueos
+
+- Ninguno. El servidor quedó corriendo en `http://127.0.0.1:8000` (`symfony serve -d`; parar con `symfony server:stop`).
+
+### Siguiente paso
+
+- Phase 2 — Persistence: Doctrine, entities, repositories, migrations y transactions sobre MySQL 8.4.
