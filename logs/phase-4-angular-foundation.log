@@ -51,3 +51,33 @@ Plantilla fija para cada entrada:
 ### Siguiente paso
 
 - Phase 5 — Vault (`PLAN.md` Phase 5): CRUD de metadata de vaults y secretos con nombres cifrados en cliente, carpetas, búsqueda client-side, UI responsive y auto-lock — y con endpoints reales a mano, el CSRF completo por HTTP.
+
+---
+
+## 2026-10-05 — Página en blanco al arrancar: el injection context del interceptor
+
+### Qué hice
+
+- Recorrido GUI manual del login en el navegador (la herramienta de browser de la sesión seguía sin conectar): arranque en blanco y, en Network, solo el `401` esperado de `GET /api/auth/session` — el síntoma real no estaba en la red.
+- Diagnóstico leyendo el font de Angular (`@angular/common/fesm2022/_module-chunk.mjs`): `HttpInterceptorHandler` envuelve la llamada al interceptor en `runInInjectionContext` **solo de forma síncrona**; mis `inject(Auth)`/`inject(Router)` estaban dentro del callback de `catchError`, que corre cuando llega la respuesta.
+- Fix en `session-expiry-interceptor.ts`: los `inject()` suben a la parte síncrona del interceptor; además la navegación a `/login` solo ocurre al perder una sesión viva (`status() === 'authenticated'`), de modo que el 401 del arranque lo resuelve el flujo de restore/guard y el del formulario de login no lo toca.
+- Test de regresión `session-expiry-interceptor.spec.ts` con los tres caminos del 401 (sesión viva → limpia y navega; login → sin navegar; arranque → sin navegar), todos repropagando `HttpErrorResponse`. Verificado con el interceptor antiguo: los tres fallan con `NG0203`.
+- Limpieza: revertido el GUID de analytics que el CLI escribió en `angular.json` y analytics desactivado a nivel global para que no vuelva a aparecer.
+
+Resultado: frontend **15/15** tests y `ng build` limpio.
+
+### Qué aprendí
+
+- **`inject()` en un interceptor solo es legal en la parte síncrona**: el injection context cubre la construcción de la cadena observable, no las emisiones posteriores. Dentro de `catchError` lanza `NG0203`; en dev eso hizo que `restore()` recibiera un error que no era `HttpErrorResponse` y lo re-lanzara, `provideAppInitializer` abortaba el bootstrap y `<app-root>` quedaba vacío. La página en blanco no la causaba el 401 —ese era el camino normal de "sin sesión"— sino la reacción a ese 401.
+- **El spec reproduce el entorno real**: al montar el interceptor en un `HttpClient` de verdad, el código antiguo revienta en el mismo punto (NG0203) en vez de fallar un assert arbitrario; el test mide la causa, no el síntoma.
+- **Navegar desde el interceptor durante el arranque es una carrera** con la navegación inicial del router. Distinguir "pérdida de sesión viva" de "sin sesión" elimina la carrera, y de paso el 401 del login deja el formulario intacto sin depender de `onSameUrlNavigation`.
+- **Antes de culpar a la red, leer la consola y el font**: el único dato en Network era el comportamiento esperado; la causa estaba en dos líneas de código que ningún test cubría porque el interceptor nunca se había montado en un `HttpClient`.
+
+### Bloqueos
+
+- Confirmación visual tras el fix: recargar `localhost:4200` (con HMR el cambio ya debería estar aplicado) y verificar que el login renderiza. El navegador de escritorio sigue sin conectar a la sesión.
+- El CSRF sobre una mutación real sigue pendiente de Phase 5 (mismo bloqueo de la entrada anterior).
+
+### Siguiente paso
+
+- Confirmar el arranque del login en navegador y arrancar Phase 5 — Vault.
