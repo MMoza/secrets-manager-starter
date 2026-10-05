@@ -29,23 +29,91 @@ final class DevUserMaterialFactory
     /** Construye un RegisterRequest completo con material fresco. */
     public function create(string $email, string $masterPassword): RegisterRequest
     {
+        return $this->createWithVaultKey($email, $masterPassword)->request;
+    }
+
+    /**
+     * Igual que create(), pero conservando la Vault Key en claro para
+     * que el comando demo pueda sellar el vault de prueba con EXACTAMENTE
+     * la misma clave que acaba de envolver (ADR-013, punto 5).
+     */
+    public function createWithVaultKey(string $email, string $masterPassword): DevUserMaterial
+    {
         // Rutas de derivación independientes: salts distintos (ADR-004)
         $authKdf = $this->newKdf();
         $encKdf = $this->newKdf();
+        $vaultKey = random_bytes(32);
 
-        return new RegisterRequest(
+        $request = new RegisterRequest(
             email: $email,
             authKdf: $authKdf,
             verifier: $this->deriveVerifier($masterPassword, $authKdf),
             encKdf: $encKdf,
-            wrappedVaultKey: $this->wrapVaultKey($masterPassword, $encKdf),
+            wrappedVaultKey: $this->wrapVaultKey($vaultKey, $masterPassword, $encKdf),
         );
+
+        return new DevUserMaterial($request, $vaultKey);
     }
 
     /** Verificador en base64 — el mismo que deriva el navegador. */
     public function deriveVerifier(string $password, KdfParams $kdf): string
     {
         return base64_encode($this->derive($password, $kdf));
+    }
+
+    /** Master Key en base64 — la misma que deriva el navegador con encKdf. */
+    public function deriveMasterKey(string $password, KdfParams $kdf): string
+    {
+        return base64_encode($this->derive($password, $kdf));
+    }
+
+    /**
+     * AAD de la envoltura de la Vault Key: espejo byte a byte del
+     * VAULT_KEY_AAD del cliente (ADR-012). Si este JSON cambia, el
+     * navegador no podrá desenvolver la clave del comando demo.
+     */
+    public static function vaultKeyAad(): string
+    {
+        return json_encode(
+            ['type' => 'vault_key', 'v' => 1],
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+        );
+    }
+
+    /**
+     * AAD de contenido {id, type, vaultId, v} con el mismo orden de
+     * claves que buildAad() del cliente (ADR-012). Los flags evitan
+     * que PHP escape caracteres que JSON.stringify no escapa.
+     */
+    public static function contentAad(string $id, string $type, string $vaultId): string
+    {
+        return json_encode(
+            ['id' => $id, 'type' => $type, 'vaultId' => $vaultId, 'v' => 1],
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+        );
+    }
+
+    /**
+     * Cifra como el cliente (ADR-005/012): AES-256-GCM, iv aleatorio
+     * de 96 bits y el tag de 128 bits appendado al ciphertext, que es
+     * lo que espera Web Crypto al descifrar.
+     */
+    public static function seal(string $plaintext, string $key, string $aad): Envelope
+    {
+        $iv = random_bytes(12);
+        $tag = '';
+        $ciphertext = openssl_encrypt($plaintext, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, $aad);
+
+        if (false === $ciphertext) {
+            throw new \RuntimeException('No se pudo cifrar el envelope');
+        }
+
+        return new Envelope(
+            v: 1,
+            alg: 'A256GCM',
+            iv: base64_encode($iv),
+            ct: base64_encode($ciphertext.$tag),
+        );
     }
 
     /** Argon2id determinista con los params dados (salida de 32 bytes). */
@@ -84,17 +152,16 @@ final class DevUserMaterialFactory
     }
 
     /**
-     * Envuelve una Vault Key aleatoria con la Master Key derivada de la
-     * ruta de cifrado. El AAD exacto de wrappedVaultKey se fija en la
-     * Phase 6 (ADR-005): aquí se envuelve sin AAD para no tomar una
-     * decisión que después haya que migrar.
+     * Envuelve la Vault Key con la Master Key de la ruta de cifrado,
+     * sellando la envoltura con el AAD fijo de ADR-012: el navegador
+     * desenvuelve con ese mismo AAD, así que aquí no puede cambiar.
      */
-    private function wrapVaultKey(string $masterPassword, KdfParams $encKdf): Envelope
+    private function wrapVaultKey(string $vaultKey, string $masterPassword, KdfParams $encKdf): Envelope
     {
         $masterKey = $this->derive($masterPassword, $encKdf);
         $iv = random_bytes(12);
         $tag = '';
-        $ciphertext = openssl_encrypt(random_bytes(32), 'aes-256-gcm', $masterKey, OPENSSL_RAW_DATA, $iv, $tag);
+        $ciphertext = openssl_encrypt($vaultKey, 'aes-256-gcm', $masterKey, OPENSSL_RAW_DATA, $iv, $tag, self::vaultKeyAad());
 
         if (false === $ciphertext) {
             throw new \RuntimeException('No se pudo envolver la Vault Key');

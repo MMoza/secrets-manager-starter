@@ -3,6 +3,7 @@
 namespace App\Command;
 
 use App\Service\AuthService;
+use App\Service\DevDemoVaultFactory;
 use App\Service\DevUserMaterialFactory;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -13,9 +14,10 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
- * Cuenta de prueba para desarrollar el login de la SPA: registra al
- * usuario con material de cliente simulado (DevUserMaterialFactory) y
- * una Master Password que solo se deriva, nunca se guarda.
+ * Cuenta de prueba para desarrollar la SPA: registra al usuario con
+ * material de cliente simulado (DevUserMaterialFactory), crea un vault
+ * demo con 3 secretos cifrados (ADR-013) y usa una Master Password que
+ * solo se deriva, nunca se guarda.
  */
 #[AsCommand(
     name: 'app:create-dev-user',
@@ -26,6 +28,7 @@ final class CreateDevUserCommand extends Command
     public function __construct(
         private readonly AuthService $auth,
         private readonly DevUserMaterialFactory $material,
+        private readonly DevDemoVaultFactory $demoVault,
     ) {
         parent::__construct();
     }
@@ -55,15 +58,28 @@ final class CreateDevUserCommand extends Command
         }
 
         try {
-            $this->auth->register($this->material->create($email, $password));
+            // La misma Vault Key se envuelve y se usa para el vault demo
+            $material = $this->material->createWithVaultKey($email, $password);
+            $this->auth->register($material->request);
         } catch (ConflictHttpException) {
             $io->error(sprintf('Ya existe una cuenta para %s', $email));
 
             return Command::FAILURE;
         }
 
+        $user = $this->auth->find($email);
+        if (null === $user) {
+            // Inalcanzable tras un register satisfactorio: defensa ante
+            // un cambio futuro en AuthService
+            $io->error('El usuario recién creado no se pudo recuperar');
+
+            return Command::FAILURE;
+        }
+
+        $this->demoVault->create($user, $material->vaultKey);
+
         $io->success(sprintf(
-            'Usuario %s creado. Entra desde el login de la SPA con esta Master Password.',
+            'Usuario %s creado con el vault demo «Trabajo» (3 secretos). Entra desde el login de la SPA con esta Master Password.',
             $email,
         ));
 
