@@ -1,0 +1,19 @@
+<section class="card dashboard">
+  <h1>Tu bóveda</h1>
+
+  @if (auth.session(); as session) {
+    <p class="muted">
+      Sesión activa de <strong>{{ session.email }}</strong>. La Master
+      Password vive solo en esta pestaña: al recargar, la sesión se
+      restaura pero el vault quedará bloqueado hasta que vuelvas a
+      introducirla.
+    </p>
+  }
+
+  <div class="placeholder">
+    <p>
+      Los vaults, carpetas y secretos cifrados llegan en la siguiente
+      fase del proyecto.
+    </p>
+  </div>
+</section>
