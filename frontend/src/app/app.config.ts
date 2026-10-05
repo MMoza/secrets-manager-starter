@@ -3,6 +3,7 @@ import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalE
 import { provideRouter } from '@angular/router';
 import { Auth } from './core/auth/auth';
 import { sessionExpiryInterceptor } from './core/http/session-expiry-interceptor';
+import { AutoLock } from './core/vault/auto-lock';
 import { routes } from './app.routes';
 
 export const appConfig: ApplicationConfig = {
@@ -22,5 +23,7 @@ export const appConfig: ApplicationConfig = {
     // Restaura la sesión antes del primer router.navigate: los guards
     // deciden sobre un estado ya resuelto.
     provideAppInitializer(() => inject(Auth).restore()),
+    // Arranca la escucha de inactividad del auto-lock (ADR-013)
+    provideAppInitializer(() => inject(AutoLock).start()),
   ],
 };
