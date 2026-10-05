@@ -4,7 +4,7 @@ Gestor personal de contraseñas, secrets y credenciales construido como proyecto
 
 - **Backend:** Symfony + PHP
 - **Frontend:** Angular + TypeScript
-- **Base de datos:** PostgreSQL/MySQL (decidir durante la implementación)
+- **Base de datos:** MySQL 8.4 (LTS)
 - **Arquitectura:** modular, orientada a dominio
 - **Objetivo de seguridad:** diseño zero-knowledge para el contenido secreto siempre que sea viable.
 
@@ -42,6 +42,7 @@ La aplicación permitirá almacenar de forma segura:
 - `PLAN.md` — roadmap de implementación.
 - `DECISIONS.md` — decisiones arquitectónicas relevantes.
 - `TODO.md` — tareas pendientes.
+- `logs/` — development log, un archivo por fase de `PLAN.md`.
 
 ## Estado
 
