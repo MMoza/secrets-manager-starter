@@ -7,7 +7,7 @@
 - [x] Decidir autenticación
 - [x] Decidir criptografía
 - [x] Definir modelo de datos
-- [ ] Definir OpenAPI
+- [x] Definir OpenAPI
 
 ## Backend
 

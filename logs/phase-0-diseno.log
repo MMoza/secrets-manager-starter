@@ -156,3 +156,34 @@ Plantilla fija para cada entrada:
 ### Siguiente paso
 
 - Última tarea de Phase 0: definir el OpenAPI. Después, Phase 1 (Symfony bootstrap).
+
+---
+
+## 2026-10-05 — OpenAPI definido (contrato de la API)
+
+### Qué hice
+
+- Creé `openapi.yaml`: contrato OpenAPI 3.1 con 11 paths y todos los schemas:
+  - Auth: `prelogin` → `login` en dos pasos, `register` con material de claves, `logout` idempotente, `GET /auth/session` para recuperar el material de la Vault Key al recargar.
+  - Vaults: lista/creación/get (sin rename/delete — no están en los casos de uso de DOMAIN).
+  - Secrets: CRUD completo con `vaultId` de query en el listado, PUT de reemplazo completo y nota de re-cifrado al mover de vault (AAD).
+  - Folders: CRUD con borrado que devuelve los secrets a la raíz (D3).
+  - CSRF: cabecera `X-XSRF-TOKEN` (doble cookie estilo Angular) en toda mutación.
+  - Errores en `application/problem+json` (RFC 9457); rate limiting como 429 en auth.
+- Validado: YAML correcto (90 refs, 0 rotas) y lint semántico de Redocly → **válido**, 2 warnings intencionados (sin licencia; logout sin 4xx).
+- `API.md` apunta al spec como contrato vinculante; `README` referencia `openapi.yaml`.
+- `PLAN.md` Phase 0: marcados 5 de 6 puntos.
+
+### Qué aprendí
+
+- El contrato forzó decisiones que los docs en prosa escondían: ¿dónde consigue el cliente la Vault Key envuelta tras recargar la página? → `GET /auth/session`. Escribir el spec aterriza abstracciones que suenan obvias en un ADR.
+- El AAD condicionó la API hasta el diseño de los endpoints: los UUIDs se generan en cliente y el PUT avisa de que mover de vault exige re-cifrar.
+- Corrección: Phase 0 no queda cerrada — sigue «Definir arquitectura Angular» (ADR-007). La tarea «Definir OpenAPI» de TODO sí está completa.
+
+### Bloqueos
+
+- Ninguno.
+
+### Siguiente paso
+
+- Último punto de Phase 0: arquitectura Angular (ADR-007). Después, Phase 1 (Symfony bootstrap).

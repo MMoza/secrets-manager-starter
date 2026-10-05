@@ -1,5 +1,8 @@
 # API
 
+> Contrato formal y vinculante: **`openapi.yaml`** (OpenAPI 3.1, validado con Redocly).
+> Este documento describe la intención y el contexto de cada endpoint.
+
 ## Convenciones
 
 Base:

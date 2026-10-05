@@ -1,0 +1,737 @@
+openapi: 3.1.0
+info:
+  title: Secrets Manager API
+  version: 0.1.0
+  description: >
+    API del gestor personal de secretos. La autenticación usa cookie de
+    sesión (ADR-002) y el cliente realiza toda la criptografía
+    (ADR-003 a ADR-005): el servidor solo recibe verificadores derivados,
+    material envuelto, envelopes cifrados y metadata estructural
+    (DOMAIN.md regla 9). Nunca ve la Master Password ni la Vault Key en claro.
+servers:
+  - url: /api
+security:
+  - sessionCookie: []
+tags:
+  - name: auth
+    description: Registro, login y sesión
+  - name: vaults
+    description: Vaults del usuario
+  - name: secrets
+    description: Secretos cifrados
+  - name: folders
+    description: Carpetas de un vault
+
+paths:
+  /auth/prelogin:
+    post:
+      tags: [auth]
+      operationId: prelogin
+      summary: Devuelve los parámetros KDF de autenticación de un email
+      description: >
+        Primer paso del login en dos pasos (ADR-002). Si la cuenta no existe
+        devuelve 404; la enumeración de emails se asume como riesgo en MVP.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        '200':
+          description: Parámetros KDF de la ruta de autenticación
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authKdf]
+                properties:
+                  authKdf:
+                    $ref: '#/components/schemas/KdfParams'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      summary: Crea un usuario con material generado en el cliente
+      description: >
+        Todo el material criptográfico se deriva/genera en el cliente:
+        el servidor solo guarda verificador hasheado, salt/params y la
+        Vault Key envuelta.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Cuenta creada. El cliente debe hacer login después.
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Verifica el verificador y crea la sesión
+      description: >
+        El cliente envía el verificador derivado — nunca la Master Password.
+        El servidor verifica su hash Argon2id, rota el id de sesión y
+        devuelve el material para desenvolver la Vault Key.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Sesión creada (cookie HttpOnly) y material de la Vault Key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Cierra la sesión (idempotente)
+      description: >
+        Invalida la sesión en el servidor. No requiere XSRF: solo opera
+        sobre la sesión propia del emisor.
+      responses:
+        '204':
+          description: Sesión invalidada (también si no había sesión)
+
+  /auth/session:
+    get:
+      tags: [auth]
+      operationId: getSession
+      summary: Devuelve la sesión vigente y el material de la Vault Key
+      description: >
+        Se llama al cargar la aplicación para saber si hay sesión y poder
+        pedir la Master Password y desenvolver la Vault Key en cliente.
+      responses:
+        '200':
+          description: Sesión activa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /vaults:
+    get:
+      tags: [vaults]
+      operationId: listVaults
+      summary: Lista los Vaults del usuario
+      responses:
+        '200':
+          description: Vaults con sus nombres cifrados
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Vault'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [vaults]
+      operationId: createVault
+      summary: Crea un Vault (id y nombre generados en el cliente)
+      parameters:
+        - $ref: '#/components/parameters/XsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaultCreateRequest'
+      responses:
+        '201':
+          description: Vault creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vault'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /vaults/{vaultId}:
+    parameters:
+      - $ref: '#/components/parameters/VaultIdPath'
+    get:
+      tags: [vaults]
+      operationId: getVault
+      summary: Obtiene un Vault
+      responses:
+        '200':
+          description: Vault
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vault'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /secrets:
+    get:
+      tags: [secrets]
+      operationId: listSecrets
+      summary: Lista la metadata cifrada de los secretos de un Vault
+      description: >
+        Devuelve solo envelopes y metadata estructural en claro
+        (DOMAIN.md regla 9). El filtrado por carpeta y la búsqueda se
+        hacen en cliente (regla 10).
+      parameters:
+        - $ref: '#/components/parameters/VaultIdQuery'
+      responses:
+        '200':
+          description: Secretos del Vault
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Secret'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [secrets]
+      operationId: createSecret
+      summary: Crea un secreto ya cifrado en cliente
+      description: >
+        El id es un UUID v4 generado por el cliente porque el AAD de
+        ADR-005 lo necesita antes de cifrar. El servidor valida formato
+        y pertenencia al vault.
+      parameters:
+        - $ref: '#/components/parameters/XsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SecretCreateRequest'
+      responses:
+        '201':
+          description: Secreto creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Secret'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /secrets/{secretId}:
+    parameters:
+      - $ref: '#/components/parameters/SecretIdPath'
+    get:
+      tags: [secrets]
+      operationId: getSecret
+      summary: Obtiene un secreto
+      responses:
+        '200':
+          description: Secreto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Secret'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [secrets]
+      operationId: updateSecret
+      summary: Reemplaza los campos editables de un secreto
+      description: >
+        Reemplazo completo. Si cambia vaultId, el cliente debe re-cifrar
+        con el nuevo AAD {id, type, vaultId, v} (ADR-005); mover de
+        carpeta no requiere re-cifrado.
+      parameters:
+        - $ref: '#/components/parameters/XsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SecretUpdateRequest'
+      responses:
+        '200':
+          description: Secreto actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Secret'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [secrets]
+      operationId: deleteSecret
+      summary: Elimina un secreto (operación explícita, DOMAIN regla 6)
+      parameters:
+        - $ref: '#/components/parameters/XsrfToken'
+      responses:
+        '204':
+          description: Secreto eliminado
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /folders:
+    get:
+      tags: [folders]
+      operationId: listFolders
+      summary: Lista las carpetas de un Vault
+      parameters:
+        - $ref: '#/components/parameters/VaultIdQuery'
+      responses:
+        '200':
+          description: Carpetas con sus nombres cifrados
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Folder'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [folders]
+      operationId: createFolder
+      summary: Crea una carpeta (id y nombre generados en cliente)
+      parameters:
+        - $ref: '#/components/parameters/XsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FolderCreateRequest'
+      responses:
+        '201':
+          description: Carpeta creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Folder'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /folders/{folderId}:
+    parameters:
+      - $ref: '#/components/parameters/FolderIdPath'
+    put:
+      tags: [folders]
+      operationId: renameFolder
+      summary: Renombra una carpeta (el nombre viaja cifrado)
+      parameters:
+        - $ref: '#/components/parameters/XsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FolderRenameRequest'
+      responses:
+        '200':
+          description: Carpeta renombrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Folder'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [folders]
+      operationId: deleteFolder
+      summary: Elimina una carpeta
+      description: >
+        Sus secretos vuelven a la raíz del vault (folder_id a NULL,
+        decisión D3 de MODEL.md) — nunca se borra contenido en cascada.
+      parameters:
+        - $ref: '#/components/parameters/XsrfToken'
+      responses:
+        '204':
+          description: Carpeta eliminada, secretos devueltos a la raíz
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: PHPSESSID
+      description: >
+        Cookie de sesión de Symfony: HttpOnly, Secure y SameSite=Lax
+        (ADR-002). En toda mutación se exige además X-XSRF-TOKEN
+        (doble cookie con la cookie legible XSRF-TOKEN).
+
+  parameters:
+    XsrfToken:
+      name: X-XSRF-TOKEN
+      in: header
+      required: true
+      description: >
+        Cabecera CSRF de doble cookie. El servidor emite XSRF-TOKEN
+        (legible por JavaScript) y el cliente la devuelve en esta cabecera.
+      schema:
+        type: string
+    VaultIdQuery:
+      name: vaultId
+      in: query
+      required: true
+      description: UUID v4 del vault
+      schema:
+        type: string
+        format: uuid
+    VaultIdPath:
+      name: vaultId
+      in: path
+      required: true
+      description: UUID v4 del vault
+      schema:
+        type: string
+        format: uuid
+    SecretIdPath:
+      name: secretId
+      in: path
+      required: true
+      description: UUID v4 generado por el cliente
+      schema:
+        type: string
+        format: uuid
+    FolderIdPath:
+      name: folderId
+      in: path
+      required: true
+      description: UUID v4 generado por el cliente
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    KdfParams:
+      type: object
+      description: >
+        Salt (≥128 bits) y parámetros Argon2id de una ruta de derivación.
+        Las rutas de autenticación y de cifrado nunca comparten valores.
+      required: [salt, memory, time, threads]
+      properties:
+        salt:
+          type: string
+          description: Salt aleatorio en base64
+        memory:
+          type: integer
+          description: Argon2id m en KiB
+        time:
+          type: integer
+          description: Argon2id t (iteraciones de tiempo)
+        threads:
+          type: integer
+          description: Argon2id p (paralelismo)
+
+    Envelope:
+      type: object
+      description: Campo cifrado con AES-256-GCM, sellado con AAD {id, type, vaultId, v} (ADR-005)
+      required: [v, alg, iv, ct]
+      properties:
+        v:
+          type: integer
+          const: 1
+          description: Versión del formato criptográfico (DOMAIN regla 5)
+        alg:
+          type: string
+          const: A256GCM
+        iv:
+          type: string
+          description: IV aleatorio de 96 bits en base64 — único por operación
+        ct:
+          type: string
+          description: ciphertext en base64 con el tag GCM de 128 bits appendado
+      example:
+        v: 1
+        alg: A256GCM
+        iv: c29tZS1pdg==
+        ct: ZGF0YS1jaXBoZXJ0ZXh0
+
+    SecretType:
+      type: string
+      enum: [password, api_key, credential, secure_note, env_var]
+
+    RegisterRequest:
+      type: object
+      required: [email, authKdf, verifier, encKdf, wrappedVaultKey]
+      properties:
+        email:
+          type: string
+          format: email
+        authKdf:
+          $ref: '#/components/schemas/KdfParams'
+        verifier:
+          type: string
+          description: Verificador derivado por el cliente — nunca la Master Password
+        encKdf:
+          $ref: '#/components/schemas/KdfParams'
+        wrappedVaultKey:
+          $ref: '#/components/schemas/Envelope'
+
+    LoginRequest:
+      type: object
+      required: [email, verifier]
+      properties:
+        email:
+          type: string
+          format: email
+        verifier:
+          type: string
+          description: Verificador derivado en cliente con los params de prelogin
+
+    SessionResponse:
+      type: object
+      description: Material para desenvolver la Vault Key en el navegador
+      required: [email, encKdf, wrappedVaultKey]
+      properties:
+        email:
+          type: string
+          format: email
+        encKdf:
+          $ref: '#/components/schemas/KdfParams'
+        wrappedVaultKey:
+          $ref: '#/components/schemas/Envelope'
+
+    Vault:
+      type: object
+      required: [id, encryptedName, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: UUID v4 generado por el cliente (AAD)
+        encryptedName:
+          $ref: '#/components/schemas/Envelope'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    VaultCreateRequest:
+      type: object
+      required: [id, encryptedName]
+      properties:
+        id:
+          type: string
+          format: uuid
+        encryptedName:
+          $ref: '#/components/schemas/Envelope'
+
+    Folder:
+      type: object
+      required: [id, vaultId, encryptedName, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        vaultId:
+          type: string
+          format: uuid
+        encryptedName:
+          $ref: '#/components/schemas/Envelope'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    FolderCreateRequest:
+      type: object
+      required: [id, vaultId, encryptedName]
+      properties:
+        id:
+          type: string
+          format: uuid
+        vaultId:
+          type: string
+          format: uuid
+        encryptedName:
+          $ref: '#/components/schemas/Envelope'
+
+    FolderRenameRequest:
+      type: object
+      required: [encryptedName]
+      properties:
+        encryptedName:
+          $ref: '#/components/schemas/Envelope'
+
+    Secret:
+      type: object
+      required: [id, vaultId, folderId, type, favorite, encryptedTitle, encryptedPayload, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: UUID v4 generado por el cliente (AAD)
+        vaultId:
+          type: string
+          format: uuid
+        folderId:
+          type: ['string', 'null']
+          format: uuid
+          description: NULL = en la raíz del vault
+        type:
+          $ref: '#/components/schemas/SecretType'
+        favorite:
+          type: boolean
+          description: Metadata en claro (DOMAIN regla 9)
+        encryptedTitle:
+          $ref: '#/components/schemas/Envelope'
+        encryptedPayload:
+          $ref: '#/components/schemas/Envelope'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    SecretCreateRequest:
+      type: object
+      required: [id, vaultId, folderId, type, favorite, encryptedTitle, encryptedPayload]
+      properties:
+        id:
+          type: string
+          format: uuid
+        vaultId:
+          type: string
+          format: uuid
+        folderId:
+          type: ['string', 'null']
+          format: uuid
+        type:
+          $ref: '#/components/schemas/SecretType'
+        favorite:
+          type: boolean
+        encryptedTitle:
+          $ref: '#/components/schemas/Envelope'
+        encryptedPayload:
+          $ref: '#/components/schemas/Envelope'
+
+    SecretUpdateRequest:
+      type: object
+      description: Reemplazo completo de los campos editables
+      required: [vaultId, folderId, type, favorite, encryptedTitle, encryptedPayload]
+      properties:
+        vaultId:
+          type: string
+          format: uuid
+        folderId:
+          type: ['string', 'null']
+          format: uuid
+        type:
+          $ref: '#/components/schemas/SecretType'
+        favorite:
+          type: boolean
+        encryptedTitle:
+          $ref: '#/components/schemas/Envelope'
+        encryptedPayload:
+          $ref: '#/components/schemas/Envelope'
+
+    Problem:
+      type: object
+      description: Error en formato application/problem+json (RFC 9457)
+      required: [title, status]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+
+  responses:
+    Unauthorized:
+      description: Sesión ausente o inválida
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Recurso inexistente o de otro usuario
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: El email ya está registrado
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationFailed:
+      description: Petición inválida
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    RateLimited:
+      description: Demasiados intentos — reintenta más tarde
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

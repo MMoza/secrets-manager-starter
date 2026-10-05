@@ -2,11 +2,11 @@
 
 ## Phase 0 — Diseño
 
-- [ ] Definir dominio
-- [ ] Definir modelo de amenazas
-- [ ] Decidir modelo de autenticación
-- [ ] Decidir modelo criptográfico
-- [ ] Definir API inicial
+- [x] Definir dominio
+- [x] Definir modelo de amenazas
+- [x] Decidir modelo de autenticación
+- [x] Decidir modelo criptográfico
+- [x] Definir API inicial
 - [ ] Definir arquitectura Angular
 
 ## Phase 1 — Symfony Foundation

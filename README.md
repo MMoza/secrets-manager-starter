@@ -38,6 +38,7 @@ La aplicación permitirá almacenar de forma segura:
 - `ARCHITECTURE.md` — arquitectura técnica y límites.
 - `SECURITY.md` — modelo de amenazas y decisiones criptográficas.
 - `API.md` — contrato inicial de la API.
+- `openapi.yaml` — contrato OpenAPI 3.1 de la API.
 - `FRONTEND.md` — arquitectura Angular.
 - `PLAN.md` — roadmap de implementación.
 - `DECISIONS.md` — decisiones arquitectónicas relevantes.
