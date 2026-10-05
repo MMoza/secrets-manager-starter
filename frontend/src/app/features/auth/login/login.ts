@@ -3,6 +3,7 @@ import { ReactiveFormsModule, FormControl, FormGroup, Validators } from '@angula
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Auth } from '../../../core/auth/auth';
+import { VaultState } from '../../../core/vault/vault-state';
 
 /**
  * Formulario de login con Reactive Forms: dos pasos ocultos para el
@@ -17,6 +18,7 @@ import { Auth } from '../../../core/auth/auth';
 })
 export class Login {
   private readonly auth = inject(Auth);
+  private readonly vault = inject(VaultState);
   private readonly router = inject(Router);
 
   protected readonly form = new FormGroup({
@@ -40,6 +42,10 @@ export class Login {
 
     try {
       await this.auth.login(email, password);
+      // Auto-unlock tras login (ADR-013): la Master Password está en
+      // mano y no se guarda; se deriva la Vault Key en este acto. Si el
+      // desenvuelta fallara, /dashboard mostrará el prompt de unlock.
+      await this.vault.unlock(password).catch(() => undefined);
       await this.router.navigate(['/dashboard']);
     } catch (err) {
       this.error.set(this.messageFor(err));
