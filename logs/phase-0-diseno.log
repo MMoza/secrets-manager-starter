@@ -1,0 +1,38 @@
+# Development Log — Phase 0: Diseño
+
+Un archivo por fase de `PLAN.md`. Las fases completadas se cierran y no se tocan.
+
+Plantilla fija para cada entrada:
+
+- **Qué hice**
+- **Qué aprendí**
+- **Bloqueos**
+- **Siguiente paso**
+
+---
+
+## 2026-10-05 — Revisión del proyecto y decisión de base de datos
+
+### Qué hice
+
+- Leí `README.md` y revisé el estado real de toda la documentación (`DOMAIN.md`, `ARCHITECTURE.md`, `SECURITY.md`, `API.md`, `FRONTEND.md`, `PLAN.md`, `TODO.md`, `docs/LEARNING.md`).
+- Detecté inconsistencia: el README decía «PostgreSQL/MySQL (decidir)» pero `docker-compose.yml` ya traía `postgres:17`.
+- Decidí la base de datos: **MySQL 8.4 (LTS)** (ADR-001, Accepted en `DECISIONS.md`).
+- Actualicé `README.md` (stack y sección de Documentación).
+- Reescribí `docker-compose.yml` para MySQL 8.4 (puerto 3306, volumen `database_data`).
+- Creé el sistema de development logs: un archivo por fase en `logs/`.
+- Verifiqué el compose: `docker compose up -d` + comprobación de conexión (MySQL 8.4.11, DB `secrets_manager` creada, usuario `secrets` operativo, puerto 3306 accesible desde el host).
+
+### Qué aprendí
+
+- El proyecto está íntegramente en Phase 0 (diseño): `DECISIONS.md` estaba vacío (solo plantilla y lista de ADRs pendientes) y nada está implementado aún.
+- Fijar la DB antes de Phase 2 evita rehacer la configuración de Doctrine, migrations y docker.
+- Los ADRs 002–008 (autenticación, criptografía, sesiones, estructura Angular, despliegue) siguen abiertos y condicionan fases posteriores.
+
+### Bloqueos
+
+- Ninguno. Preguntas abiertas de `DOMAIN.md` pendientes de resolver dentro de Phase 0.
+
+### Siguiente paso
+
+- Continuar Phase 0 según `TODO.md`: threat model, autenticación (ADR-002) y criptografía (ADR-003 a ADR-005).
