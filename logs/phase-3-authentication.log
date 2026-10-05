@@ -1,0 +1,54 @@
+# Development Log — Phase 3: Authentication
+
+Un archivo por fase de `PLAN.md`. Las fases completadas se cierran y no se tocan.
+
+Plantilla fija para cada entrada:
+
+- **Qué hice**
+- **Qué aprendí**
+- **Bloqueos**
+- **Siguiente paso**
+
+---
+
+## 2026-10-05 — Registro, login en dos pasos, sesión, CSRF y rate limiting
+
+### Qué hice
+
+- **ADR-008 documentado antes de implementar** (README principio 6): authenticator personalizado, rate limit por endpoint (5 login / 10 prelogin / 5 register por minuto), alcance de authorization (firewall + voter OWN), CSRF de doble cookie con subscriber propio y logout POST-only. Las tres preguntas de diseño de la fase se resolvieron con el usuario antes de tocar código.
+- Instalé con recipes: `symfony/security-bundle`, `symfony/rate-limiter`, `symfony/serializer`, `symfony/validator`.
+- `config/packages/security.yaml`: hasher Argon2id explícito para `App\Entity\User` (64 MiB, t=4 — los defaults de PHP, p=1 no es configurable), provider Doctrine por email, firewall `api` (lazy, `custom_authenticator`, entry point JSON 401, access denied handler 403, logout) y access control: públicos auth + health, `IS_AUTHENTICATED_FULLY` para el resto.
+- `src/Entity/User.php` implementa `UserInterface` + `PasswordAuthenticatedUserInterface` (`getPassword()` devuelve el hash del verificador, nunca una credencial en claro).
+- DTOs en `src/Dto/` con `#[MapRequestPayload]` + validación por atributos (KdfParams, Envelope, RegisterRequest, LoginRequest, PreloginRequest, PreloginResponse, SessionResponse): 422 automáticos con mensajes de violación en el `detail` Problem.
+- `src/Service/AuthService.php`: prelogin (404 si no existe, enumeración asumida en contrato), register (check previo + captura de `UniqueConstraintViolationException` para la carrera → 409) y `sessionResponse()` reutilizado por authenticator y controller.
+- `src/Security/LoginAuthenticator.php` (extiende `AbstractAuthenticator`): deserializa `LoginRequest`, consume el rate limit por IP+email **antes** del Argon2id, verifica con `UserPasswordHasherInterface` (dummy-hash cuando el email no existe, para igualar el coste temporal), devuelve `SelfValidatingPassport`, rota el id de sesión (`migrate(true)`) y responde `SessionResponse`. Fallos → 401 Problem con mensaje idéntico en ambos casos.
+- Resto de `src/Security/`: `JsonEntryPoint` (401), `JsonAccessDeniedHandler` (403), `LogoutResponseListener` (204 idempotente, prioridad 128 por delante de `DefaultLogoutListener`), `XsrfSubscriber` (emite cookie `XSRF-TOKEN` legible por JS y valida cabecera `X-XSRF-TOKEN` con `hash_equals` en mutaciones, exentos los endpoints de auth, rotación en logout) y `UserVoter` (atributo `OWN`).
+- `src/EventListener/ProblemDetailsListener.php`: toda excepción bajo `/api` → `application/problem+json` (4xx con mensaje propio, 5xx genérico salvo en debug, conserva `Retry-After` del 429).
+- `src/Controller/AuthController.php`: prelogin, register (201), session (con `denyAccessUnlessGranted('OWN')`) y las rutas dummy de login/logout que el firewall intercepta en `kernel.request`.
+- Rate limiters en `config/packages/framework.yaml` y **borrado `config/routes/security.yaml`**: la ruta automática ANY que genera el recipe habilitaba logout por GET; el contrato es POST-only (GET → 405).
+- Tests: `tests/Controller/AuthTest.php` (7 tests HTTP con WebTestCase: flujo completo, 404/409/422/401/429/204, indistinguibilidad del login, límites de login y register), `tests/Security/XsrfSubscriberTest.php` (8 unitarios de emisión/validación/rotación) y `tests/Security/UserVoterTest.php` (allow/deny/abstain). **22 tests, 119 assertions OK**, en verde en dos ejecuciones seguidas.
+- Docs: `PLAN.md` Phase 3 7/7, `TODO.md` Backend→Authentication, `DECISIONS.md` ADR-008 (el pendiente de despliegue pasa a ADR-009).
+
+### Qué aprendí
+
+- **El router corre antes que el firewall** (prioridad 32 vs 8): aunque el login/logout lo maneje el firewall en `kernel.request`, sin ruta registrada el `RouterListener` lanza 404 antes de que nadie lo vea. Patrón: ruta con controller que lanza `LogicException` interceptada — nunca se ejecuta. La recipe moderna ya genera la ruta de logout sola (`LogoutRouteLoader`), pero es de cualquier método: se quitó para cumplir el POST-only del contrato.
+- **`AuthenticatorInterface` moderno** no es `supports(): bool`: es `?bool`, incluye `createToken()` (que `AbstractAuthenticator` resuelve con `PostAuthenticationToken`) y `onAuthenticationSuccess()` recibe además `$firewallName`. Se leyó la interfaz del vendor antes de escribir — la firma de memoria habría fallado igual que la de `verifyPassword`.
+- **El método es `isPasswordValid()`, no `verifyPassword()`** — `UserPasswordHasher` no tiene ese método (existe `verify()` en `PasswordHasherInterface`, otra interfaz). Un 500 en el login fue el síntoma; el detalle del `ProblemDetailsListener` en debug lo delató al instante.
+- **`interval` del rate limiter es un string relativo** (`'1 minute'`, parseado con `DateTimeImmutable::modify`) y `limit` va plano, no anidado en `rate_limit`. Error en la config: como el authenticator se inyecta con el limiter en el constructor, **se instancia en cada request del firewall** y el `InvalidOptionsException` rompía *todos* los endpoints (hasta `/api/health`) con 500.
+- **`JsonResponse` re-codifica**: pasarle el string ya serializado produce doble encoding (`"\"{...}\""`). Para respuestas serializadas a mano, usar `Response` con `Content-Type: application/json`; `JsonResponse` solo con arrays.
+- **`ExceptionEvent::setResponse()` corta la propagación** → un listener en prioridad 0 queda por delante del `ErrorListener` del framework (−128) y por detrás del de Security (1), que así sigue convirtiendo sus `AccessDeniedException` en 401/403 antes de que nuestro listener de problemas pise nada. Escribir el listener de errores en prioridad 0 "por defecto" resultó ser justo el orden correcto, pero por las razones contrarias a las que supuse primero.
+- **`HttpException::getCode()` es 0**: el estado vive en `getStatusCode()`; `expectExceptionCode(403)` no sirve, hay que capturar y asertar sobre el código HTTP.
+- **El rate limiter hashea las claves con `sha1`** (`CacheStorage`): claves con `@`, `~` y `/` (ip+email, ruta) no rompen la caché — verificado en el vendor antes de decidir si sanitizar.
+- **Aislamiento de tests con storage filesystem**: los limiters persisten entre ejecuciones (`var/cache/.../cache.rate_limiter`), así que `AuthTest` limpia el pool en `setUp` — sin eso, dos corridas seguidas comparten los 5 tokens de 1 minuto y la suite falla con 429 "mysterioso".
+- `WebTestCase`: `$client->request()` devuelve un `Crawler`, no un `Response` — hay que leer `$client->getResponse()` (o un helper propio).
+- **La cookie XSRF no se reemite si ya existe en el request** (emisión idempotente): tras registrar, el login ya no la incluye en sus headers — la asertación tiene que mirar el jar del cliente, no la respuesta del login.
+- El `XSRF-TOKEN` sale en **todas** las respuestas `/api`, incluidas las de error: comprobado incluso en el 401 del health mientras se depuraba.
+- `threads` no es opción configurable del hasher (default de PHP = 1) y `PasswordHashing` es `Symfony\Component\PasswordHasher` (componente renombrado): nombres de namespace que conviene mirar, no recordar.
+
+### Bloqueos
+
+- Ninguno. El CSRF por HTTP completo (403 sobre una mutación real) queda pendiente de probar en Phase 5, cuando existan endpoints de Vault/Secret — por ahora está cubierto por el test unitario del subscriber.
+
+### Siguiente paso
+
+- Phase 4 — Angular Foundation (`PLAN.md` Phase 4): proyecto, estructura de ADR-007, HttpClient con interceptor XSRF y login contra la API ya construida.

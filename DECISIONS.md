@@ -198,7 +198,36 @@ Accepted (2026-10-05)
 - Sin SSR: el cliente depende de que la API esté disponible en el mismo origen o con CORS configurado — predecible para el despliegue previsto.
 - La estructura `core/shared/features` es un convencionalismo ampliamente usado: transferible a otros proyectos Angular.
 
+## ADR-008 — Mecánica de autenticación (Symfony Security)
+
+### Estado
+
+Accepted (2026-10-05)
+
+### Contexto
+
+Phase 3 implementa ADR-002 con Symfony Security, pero quedaban decisiones de implementación que fijar antes de escribir código: cómo se verifica el login, cómo se aplican los límites de tasa (el contrato exige 429), hasta dónde llega la autorización sin recursos que autorizar todavía, y la mecánica exacta del CSRF que `openapi.yaml` describe como doble cookie.
+
+### Decisión
+
+1. **Authenticator personalizado** (`LoginAuthenticator`, extiende `AbstractAuthenticator`) en vez de `json_login`: control total del flujo JSON (rate limit antes de hashear, respuesta `SessionResponse`, errores Problem+JSON exactos del contrato). El servidor verifica con `UserPasswordHasherInterface` contra el hash Argon2id del verificador; `algorithm: argon2id` explícito en config (nunca `auto`, que podría elegir bcrypt).
+2. **Rate limit por endpoint** con `symfony/rate-limiter` (política `fixed_window`, storage `cache.rate_limiter`): login **5/min por IP+email** (consumido dentro de `authenticate()`, antes del Argon2id), prelogin **10/min** y register **5/min** por IP (atributo `#[RateLimit]` en el controller). 429 en Problem+json con `Retry-After`.
+3. **Authorization en Phase 3 = firewall + voter de ejemplo.** Firewall `api` (lazy) con entry point JSON 401, `access_denied_handler` 403, públicos los endpoints de auth y health, `IS_AUTHENTICATED_FULLY` para el resto. Voter `OWN` sobre el propio usuario como demostración allow/deny; Phase 5 replicará el patrón sobre Vault/Secret.
+4. **CSRF de doble cookie con subscriber propio:** el servidor emite la cookie legible `XSRF-TOKEN` (si falta) y valida `X-XSRF-TOKEN` con `hash_equals` en toda mutación de `/api`, exentos los endpoints de auth según contrato (logout incluido: solo opera sobre la sesión del emisor). Se evaluó el `SameOriginCsrfTokenManager` del framework, pero su modelo es de token generado por el cliente — inverso al contrato, que manda que lo emita el servidor. No se instala `symfony/security-csrf`.
+5. **Logout POST-only e idempotente.** El recipe genera una ruta automática de logout de cualquier método (`config/routes/security.yaml`); se elimina para cumplir el contrato (GET → 405). El `LogoutListener` intercepta la ruta propia en `kernel.request`, invalida la sesión y un listener de `LogoutEvent` (prioridad 128, por delante de `DefaultLogoutListener` que redirigiría) responde 204.
+6. **Errores en Problem+json** vía `ProblemDetailsListener` en `/api`: los 4xx llevan mensaje propio (validación, conflicto, 404), los 5xx son genéricos salvo en debug.
+7. **La política de fuerza de la Master Password solo se valida en cliente** — el servidor nunca la ve, solo el verificador; en servidor se valida estructura (no vacío, longitud razonable).
+
+### Consecuencias
+
+- Login y logout necesitan **ruta propia** aunque el controller nunca se ejecute: el router (prioridad 32) corre antes que el firewall (8); el controller lanza una `LogicException` que nunca llega a ejecutarse.
+- Un error de configuración del rate limiter revienta todos los endpoints, porque el authenticator se instancia en cada request del firewall.
+- El login no distingue email inexistente de verificador incorrecto (mismo 401 y mensaje); la enumeración la asume solo `prelogin` (404), como documenta el contrato.
+- Verificación dummy con un hash Argon2id sintético cuando el email no existe: iguala el coste temporal del Argon2id.
+- Rotación del id de sesión en login hecha explícita (`session->migrate(true)`), no delegada.
+- Tests: los limiters persisten en filesystem — `AuthTest` limpia `cache.rate_limiter` en `setUp` para que dos ejecuciones seguidas no compartan tokens.
+
 ## Decisiones iniciales pendientes
 
 - ADR-006 — Sesiones / cookies / tokens (resuelto en ADR-002, punto 5)
-- ADR-008 — Despliegue
+- ADR-009 — Despliegue

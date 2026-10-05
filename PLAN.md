@@ -45,13 +45,17 @@ Persistencia de usuarios, Vaults y metadata. ✅ Agregado completo con
 
 ## Phase 3 — Authentication
 
-- [ ] Registration
-- [ ] Login
-- [ ] Logout
-- [ ] Session management
-- [ ] Password hashing
-- [ ] Authorization
-- [ ] Rate limiting
+- [x] Registration
+- [x] Login
+- [x] Logout
+- [x] Session management
+- [x] Password hashing
+- [x] Authorization
+- [x] Rate limiting
+
+Resultado:
+
+`lint:container` en verde y **22 tests, 119 assertions OK** (flujo completo HTTP: register → prelogin → login → session → logout, con 404/409/422/401/429/204 verificados contra `openapi.yaml`).
 
 ## Phase 4 — Angular Foundation
 

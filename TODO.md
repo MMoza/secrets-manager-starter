@@ -16,7 +16,7 @@
 - [ ] Domain skeleton
 - [ ] Application skeleton
 - [x] Doctrine
-- [ ] Authentication
+- [x] Authentication
 - [ ] Vault
 - [ ] Secrets
 
