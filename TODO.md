@@ -6,7 +6,7 @@
 - [x] Completar threat model
 - [x] Decidir autenticación
 - [x] Decidir criptografía
-- [ ] Definir modelo de datos
+- [x] Definir modelo de datos
 - [ ] Definir OpenAPI
 
 ## Backend

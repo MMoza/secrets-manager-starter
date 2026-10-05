@@ -127,3 +127,32 @@ Plantilla fija para cada entrada:
 ### Siguiente paso
 
 - Phase 0 restante: modelo de datos y OpenAPI. Después, Phase 1 (Symfony bootstrap).
+
+---
+
+## 2026-10-05 — Modelo de datos definido
+
+### Qué hice
+
+- Creé `MODEL.md` con el modelo de persistencia completo (MySQL 8.4 + Doctrine):
+  - **user**: email, hash Argon2id del verificador, salt/params KDF de ambas rutas, Vault Key envuelta.
+  - **vault / folder / secret**: UUID v4 generado por cliente, nombres cifrados (envelope ADR-005), metadata en claro según regla 9.
+  - **audit_log**: diseñada ahora, implementación en Phase 7.
+  - **symfony_sessions**: la gestiona el framework.
+- Relaciones: CASCADE desde user y vault; `SET NULL` de folder al borrar carpeta (D3 — nunca borrado en cascada de contenido).
+- 8 decisiones de modelado documentadas (D1-D8): nombres cifrados, VARCHAR+enum de PHP para type, DATETIME(6), columnas JSON para envelopes, CHAR(36), utf8mb4.
+- `MODEL.md` referenciado en la sección Documentación del README.
+
+### Qué aprendí
+
+- Deduje un caso que no estaba explícito: la regla 9 no lista el nombre de Vault como metadata en claro → va cifrado, igual que los de carpeta. Las reglas ya decididas resuelven preguntas nuevas sin abrir decisiones nuevas.
+- Los UUIDs en cliente no eran un capricho: el AAD los necesita antes de cifrar — el modelo de datos y el formato criptográfico se condicionan mutuamente.
+- Diseñar `audit_log` ahora aunque se implemente en Phase 7 evita rediseñar el modelo a mitad del proyecto (regla 6: decisiones documentadas antes de implementar).
+
+### Bloqueos
+
+- Ninguno.
+
+### Siguiente paso
+
+- Última tarea de Phase 0: definir el OpenAPI. Después, Phase 1 (Symfony bootstrap).

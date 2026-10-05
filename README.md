@@ -41,6 +41,7 @@ La aplicación permitirá almacenar de forma segura:
 - `FRONTEND.md` — arquitectura Angular.
 - `PLAN.md` — roadmap de implementación.
 - `DECISIONS.md` — decisiones arquitectónicas relevantes.
+- `MODEL.md` — modelo de datos y persistencia.
 - `TODO.md` — tareas pendientes.
 - `logs/` — development log, un archivo por fase de `PLAN.md`.
 
