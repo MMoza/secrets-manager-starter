@@ -76,6 +76,20 @@ class Secret
         return $this;
     }
 
+    public function setVault(?Vault $vault): static
+    {
+        $this->vault = $vault;
+
+        return $this;
+    }
+
+    public function setType(SecretType $type): static
+    {
+        $this->type = $type;
+
+        return $this;
+    }
+
     public function getType(): SecretType
     {
         return $this->type;
