@@ -7,7 +7,7 @@
 - [x] Decidir modelo de autenticación
 - [x] Decidir modelo criptográfico
 - [x] Definir API inicial
-- [ ] Definir arquitectura Angular
+- [x] Definir arquitectura Angular
 
 ## Phase 1 — Symfony Foundation
 

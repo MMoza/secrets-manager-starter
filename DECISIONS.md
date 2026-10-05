@@ -172,8 +172,33 @@ Definir con qué primitiva, formato y protecciones se cifran títulos, carpetas 
 - Versionado: cada envelope lleva `v`; los items se re-cifran en cliente cuando se descifran con versión antigua (migración perezosa, regla 5).
 - El AAD exige coherencia id/tipo/vault: mover un Secret **de Vault** implica re-cifrarlo en cliente (cambia el AAD); moverlo **de carpeta**, no.
 
+## ADR-007 — Estructura Angular
+
+### Estado
+
+Accepted (2026-10-05)
+
+### Contexto
+
+`FRONTEND.md` y `ARCHITECTURE.md` §4 proponen una estructura y una estrategia de estado, pero no estaban formalizadas como decisión. Hay que cerrarlas antes de Phase 4 (Angular bootstrap).
+
+### Decisión
+
+1. **SPA pura, sin SSR.** El desbloqueo y toda la criptografía ocurren en el navegador; SSR no aporta (no hay SEO) y acoplaría el cliente al servidor. Despliegue: estáticos + API.
+2. **Estructura de carpetas** (según `FRONTEND.md`): `core/` (singletons: auth, interceptors, guards, servicios cripto), `shared/` (componentes, pipes y modelos sin lógica de negocio), `features/` (auth, dashboard, vault, secrets, folders), `layout/`.
+3. **Componentes standalone + lazy loading por feature.** Sin NgModules — la forma actual de Angular.
+4. **Estado: Signals + servicios.** RxJS queda confinado a la capa HTTP (`HttpClient`); el estado de feature vive en servicios con signals. **Sin NgRx en MVP** — evaluar solo si el estado global crece de verdad.
+5. **Comunicación HTTP:** servicios por feature contra `openapi.yaml` como contrato; un interceptor central añade la cabecera `X-XSRF-TOKEN` (doble cookie) a toda mutación.
+6. **Seguridad frontend** (detalle en `FRONTEND.md`): Master Password y Vault Key solo en memoria, auto-lock por inactividad, nada sensible en localStorage, limpieza de estado al bloquear.
+
+### Consecuencias
+
+- Mucho menos boilerplate que NgRx: la curva de aprendizaje va de signals a estado global solo si hace falta.
+- El interceptor CSRF es el único punto donde el contrato OpenAPI toca el código de forma transversal.
+- Sin SSR: el cliente depende de que la API esté disponible en el mismo origen o con CORS configurado — predecible para el despliegue previsto.
+- La estructura `core/shared/features` es un convencionalismo ampliamente usado: transferible a otros proyectos Angular.
+
 ## Decisiones iniciales pendientes
 
 - ADR-006 — Sesiones / cookies / tokens (resuelto en ADR-002, punto 5)
-- ADR-007 — Estructura Angular
 - ADR-008 — Despliegue

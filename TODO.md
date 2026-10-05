@@ -8,6 +8,7 @@
 - [x] Decidir criptografía
 - [x] Definir modelo de datos
 - [x] Definir OpenAPI
+- [x] Definir arquitectura Angular
 
 ## Backend
 

@@ -1,5 +1,7 @@
 # Frontend — Angular
 
+> Decisión formalizada en **ADR-007** (`DECISIONS.md`).
+
 ## Objetivo
 
 Aprender Angular desde cero construyendo una SPA real.

@@ -187,3 +187,34 @@ Plantilla fija para cada entrada:
 ### Siguiente paso
 
 - Último punto de Phase 0: arquitectura Angular (ADR-007). Después, Phase 1 (Symfony bootstrap).
+
+---
+
+## 2026-10-05 — ADR-007: arquitectura Angular y cierre de Phase 0
+
+### Qué hice
+
+- Escribí **ADR-007 — Estructura Angular (Accepted)** formalizando lo que `FRONTEND.md` y `ARCHITECTURE.md` §4 ya proponían:
+  1. SPA pura sin SSR (la criptografía es cliente; sin SEO).
+  2. Estructura `core/ shared/ features/ layout/`.
+  3. Componentes standalone + lazy loading por feature (sin NgModules).
+  4. Estado con Signals + servicios; RxJS confinado a HTTP; sin NgRx en MVP.
+  5. Servicios HTTP contra `openapi.yaml` con interceptor central para `X-XSRF-TOKEN`.
+  6. Claves solo en memoria, auto-lock, nada sensible en localStorage.
+- `FRONTEND.md` apunta al ADR; `TODO` y `PLAN.md` marcan la tarea.
+- `README`: «Fase 0 (diseño) completa» en la sección Estado.
+- **Phase 0 completa: 6/6 puntos.**
+
+### Qué aprendí
+
+- Casi todo lo del ADR ya estaba decidido en los documentos previos — el ADR no inventó nada, lo ató: formalizar es barato cuando el diseño previo es honesto.
+- Elegir no usar SSR también es una decisión arquitectónica que queda mejor escrita que presumida: alguien puede preguntar «¿y el SSR?» y la respuesta está.
+- Signals + servicios es el camino que Angular empuja desde sus versiones recientes; aprenderlo ahora significa aprender el Angular actual, no el de NgRx de hace cinco años.
+
+### Bloqueos
+
+- Ninguno.
+
+### Siguiente paso
+
+- **Phase 1 — Symfony bootstrap**: crear el proyecto, estructura, routing, DI, primer API mínima funcionando.

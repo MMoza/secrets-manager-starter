@@ -48,4 +48,4 @@ La aplicación permitirá almacenar de forma segura:
 
 ## Estado
 
-Diseño inicial. No utilizar todavía para almacenar secretos reales.
+Fase 0 (diseño) completa. No utilizar todavía para almacenar secretos reales.
