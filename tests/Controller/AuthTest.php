@@ -65,6 +65,24 @@ final class AuthTest extends WebTestCase
         $this->assertProblem($invalid, 422);
     }
 
+    public function testRegisterValidatesKdfAndEnvelopeShape(): void
+    {
+        // Hueco de cascada cerrado en Phase 5: sin #[Assert\Valid] en
+        // RegisterRequest, las restricciones de KdfParams/Envelope no se
+        // ejecutaban y cualquier JSON pasaba por válido
+        $badEnvelope = $this->registerPayload($this->uniqueEmail());
+        $badEnvelope['wrappedVaultKey']['v'] = 2;
+        $this->assertProblem($this->postJson('/api/auth/register', $badEnvelope), 422);
+
+        $badKdf = $this->registerPayload($this->uniqueEmail());
+        $badKdf['authKdf']['salt'] = 'not-base64!!';
+        $this->assertProblem($this->postJson('/api/auth/register', $badKdf), 422);
+
+        $missingKdf = $this->registerPayload($this->uniqueEmail());
+        unset($missingKdf['encKdf']['memory']);
+        $this->assertProblem($this->postJson('/api/auth/register', $missingKdf), 422);
+    }
+
     public function testLoginSessionAndLogoutFlow(): void
     {
         $email = $this->uniqueEmail();
