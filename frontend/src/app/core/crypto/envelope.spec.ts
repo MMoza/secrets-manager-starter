@@ -80,6 +80,28 @@ describe('envelopes AES-256-GCM', () => {
       CryptoError,
     );
   });
+
+  it('los AAD son byte a byte los mismos literales que los del backend', () => {
+    const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+
+    expect(decode(VAULT_KEY_AAD)).toBe('{"type":"vault_key","v":1}');
+    expect(decode(buildAad('aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', 'title', VAULT_ID))).toBe(
+      '{"id":"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee","type":"title","vaultId":"11111111-2222-4333-8444-555555555555","v":1}',
+    );
+  });
+
+  it('descifra el envelope estático producido por PHP (interoperabilidad)', async () => {
+    // Vector sellado con DevUserMaterialFactory::seal (clave e iv fijos)
+    // y anclado en tests/Service/DevUserMaterialFactoryTest.php: si aquí
+    // descifra, el tag appendado de openssl y el AAD del backend
+    // cuadran con lo que espera Web Crypto — el sentido en el que el
+    // comando demo carga datos que la SPA debe leer.
+    const key = await importKey(base64ToBytes('AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8='));
+    const envelope: Envelope = { v: 1, alg: 'A256GCM', iv: 'AAECAwQFBgcICQoL', ct: 'EWe1b6qX4nLjNfL53plYPcuGZbJkMQzZZcJ5qGYeS/MNRjeNF8iq' };
+    const aad = buildAad('aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', 'title', VAULT_ID);
+
+    expect(await decryptEnvelope(envelope, key, aad)).toBe('Vector interop PHP↔JS');
+  });
 });
 
 async function importKey(raw: Uint8Array, usages: KeyUsage[] = ['encrypt', 'decrypt']): Promise<CryptoKey> {
