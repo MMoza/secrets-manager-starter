@@ -8,27 +8,27 @@
 
 Diseñar un sistema donde el backend tenga la mínima capacidad posible para acceder al contenido sensible almacenado.
 
-## 2. Modelo inicial
-
-Propuesta:
+## 2. Modelo (decidido — ADR-003 a ADR-005)
 
 ```text
 Master Password
+       ↓ Argon2id (salt y params de la ruta de cifrado)
+   Master Key ──────────→ Argon2id (salt y params de la ruta de auth)
+       ↓                          ↓
+   unwrap AES-GCM           Verificador ──→ Symfony API
+       ↓                          ↓
+   Vault Key (256 bits)         Hash Argon2id ──→ Database
        ↓
-     KDF
+   AES-256-GCM + AAD
        ↓
-Encryption Key
+   Títulos, carpetas y contenido
        ↓
-Encrypt / Decrypt locally
+   Symfony API (solo ciphertext + metadata)
        ↓
-Encrypted payload
-       ↓
-Symfony API
-       ↓
-Database
+   Database
 ```
 
-El navegador debería realizar las operaciones criptográficas sobre el contenido secreto cuando sea compatible con el modelo elegido.
+El navegador realiza todas las operaciones criptográficas sobre el contenido secreto.
 
 ## 3. No hacer
 
@@ -42,23 +42,30 @@ El navegador debería realizar las operaciones criptográficas sobre el contenid
 - No incluir secretos en URLs.
 - No incluir secretos en analytics o error tracking.
 
-## 4. Criptografía
+## 4. Criptografía — decisiones cerradas (ADR-004 y ADR-005)
 
-Investigar y documentar antes de implementar:
+| Aspecto | Decisión |
+|---|---|
+| KDF del cliente | Argon2id vía WASM (hash-wasm), m = 64 MiB, t = 3, p = 1 |
+| KDF del servidor | Argon2id nativo de PHP sobre el verificador, m = 64 MiB, t = 4 |
+| Cifrado | AES-256-GCM vía Web Crypto |
+| IV | aleatorio de 96 bits por operación (`getRandomValues`) |
+| AAD | `{id, type, vaultId, v}` — ata cada ciphertext a su registro |
+| Formato | envelope JSON versionado: `{v, alg, iv, ct}` (v1 actual) |
+| Salt | aleatorio ≥128 bits, por usuario y por ruta; nunca secreto |
 
-- Argon2id
-- AES-256-GCM
-- Web Crypto API
-- generación segura de random values
-- salt
-- nonce/IV
-- key derivation
-- key wrapping
-- versionado criptográfico
+Reglas operativas:
 
-## 5. Threat model inicial
+- No inventar algoritmos: solo primitivas de plataforma.
+- Nunca reutilizar un IV con la misma clave.
+- Los salt/params de autenticación y de cifrado jamás se comparten.
+- Los parámetros KDF se almacenan por usuario para migrarlos a futuro.
 
-Amenazas a considerar:
+## 5. Threat model
+
+Completado el 2026-10-05 tras los ADR-001 a ADR-005.
+
+Activos: contenido de los secretos (títulos, carpetas, valores), la Vault Key en memoria del cliente, la sesión autenticada y la metadata estructural.
 
 ### Compromiso de base de datos
 
@@ -73,6 +80,8 @@ Qué ve exactamente (decisión de metadata, `DOMAIN.md` regla 9):
 
 La búsqueda no consulta la BD (es client-side), así que no se filtra información por ese canal.
 
+**Estado:** mitigada con aceptación parcial. Títulos y contenido están cifrados y la Vault Key está envuelta; el ataque restante es un crakeo offline del verificador Argon2id — contrarrestado con parámetros robustos y la política de contraseña fuerte (mínimo 12 caracteres, ADR-002).
+
 ### XSS
 
 Un atacante ejecuta JavaScript dentro de la aplicación.
@@ -81,11 +90,14 @@ Impacto potencial: acceso al Vault desbloqueado.
 
 Mitigaciones:
 
-- CSP
+- CSP estricta
 - escaping
 - sanitización
 - no utilizar `innerHTML` innecesariamente
 - Angular como framework de UI
+- Vault Key solo en memoria (nunca en localStorage/cookies accesibles a JS) + auto-lock (Phase 5)
+
+**Estado:** con el Vault desbloqueado, un XSS activo compromete el contenido — es el riesgo residual inherente a cualquier gestor web y no se elimina del todo. Con el Vault bloqueado, el XSS solo obtiene metadata cifrada e inútil sin claves.
 
 ### Robo de sesión
 
@@ -99,11 +111,27 @@ Decisión (ADR-002): sesión server-side en cookie de Symfony.
 
 ### Compromiso del servidor
 
-Debe quedar claramente documentado qué puede conocer el servidor.
+Qué conoce el servidor (ADR-003, punto 6): email, hash Argon2id del verificador, salt/params de ambas rutas, Vault Key envuelta, metadata estructural y ciphertext.
+
+Qué no conoce: Master Password, Vault Key en claro, títulos, nombres de carpeta ni contenido.
+
+**Riesgo residual crítico:** un servidor comprometido puede servir JavaScript malicioso y robar la Master Password en cuanto el usuario la teclea. Mitigaciones: dependencias mínimas y pineadas, CSP estricta; como evolución futura, builds reproducibles y SRI. Es la limitación conocida de cualquier gestor web.
 
 ### Compromiso del dispositivo
 
 Si el dispositivo está comprometido, el modelo zero-knowledge no puede garantizar seguridad completa.
+
+**Estado:** aceptado — fuera del modelo de amenazas.
+
+### Cadena de suministro
+
+Dependencias (npm/composer) o el propio bundle servido comprometidos → código malicioso con acceso a la Master Password.
+
+Mitigaciones:
+
+- Dependencias mínimas: la única crítica es hash-wasm (Argon2id).
+- Versiones pineadas y auditoría antes de actualizar (`npm audit`, `composer audit` en CI — Phase 8).
+- Sin CDN para código criptográfico: todo se empaqueta en el bundle.
 
 ## 6. Recuperación
 

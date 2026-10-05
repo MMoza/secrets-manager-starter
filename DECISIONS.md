@@ -73,15 +73,107 @@ Accepted (2026-10-05)
 - UX de una sola contraseña, consistente con productos reales.
 - El servidor nunca ve la Master Password en claro; cumple el principio 3 del README.
 - **Riesgo asumido:** con la BD robada, un atacante dispone del verificador para atacar offline. Si recupera la Master Password, obtiene login y contenido. Mitigaciones: Argon2id con parámetros robustos y una política de contraseña fuerte (mínimo 12 caracteres).
-- Cambiar la Master Password implica re-cifrar todo el Vault en cliente y actualizar el verificador — operación costosa, documentar en la UI.
+- Cambiar la Master Password solo exige re-envolver la Vault Key y actualizar el verificador — operación barata según el modelo de ADR-003; documentar en la UI.
 - La sesión de login **no** desbloquea el Vault: el Vault desbloqueado es estado del cliente. Robar la cookie no da acceso al contenido descifrado (sí a la metadata permitida).
 - Acoplado a ADR-004/005: la separación de rutas de KDF es condición de seguridad, no un detalle.
 
+## ADR-003 — Modelo zero-knowledge y jerarquía de claves
+
+### Estado
+
+Accepted (2026-10-05)
+
+### Contexto
+
+El README exige zero-knowledge «siempre que sea viable» y `DOMAIN.md` fija qué metadata queda en claro (regla 9) y qué se cifra. Con ADR-002 decidido, falta definir la jerarquía de claves: quién genera qué, dónde se guarda y qué ve exactamente el servidor.
+
+### Decisión
+
+1. Jerarquía de claves:
+
+```text
+Master Password
+      ↓ Argon2id (salt y params exclusivos de la ruta de cifrado)
+ Master Key — solo existe en el navegador
+      ↓ AES-256-GCM (unwrap)
+ Vault Key — 256 bits aleatorios, generada una sola vez en el registro
+      ↓ AES-256-GCM + AAD
+ Títulos, nombres de carpeta y contenido
+```
+
+2. La Vault Key se genera en el registro con `crypto.getRandomValues` y se guarda en el servidor **envuelta** (cifrada con la Master Key), junto a los salt/params del KDF de cifrado.
+3. Una única Vault Key para todos los Vaults del usuario en MVP. (Claves por Vault: evolución posible sin romper el formato, dado el envelope versionado.)
+4. Desbloquear/bloquear es estado **100% del cliente**: el servidor no guarda estado de desbloqueo ni expone endpoints para ello.
+5. Cambiar la Master Password = derivar nueva Master Key → re-envolver la Vault Key → nuevo verificador. Nunca re-cifra secretos. (Enmienda de la consecuencia original de ADR-002.)
+6. El servidor conoce únicamente: email, hash del verificador, salt/params de ambas rutas, Vault Key envuelta, metadata estructural y ciphertext. No conoce la Master Password, la Vault Key en claro, títulos ni contenido.
+
+### Consecuencias
+
+- Compromiso del servidor ≠ contenido comprometido: siempre faltaría la Master Password.
+- Cambio de Master Password barato, sin re-cifrado masivo.
+- Puerta abierta a un recovery kit futuro: envolver la misma Vault Key con una clave de recuperación descargable (fuera del MVP).
+- La Vault Key vive en memoria del cliente mientras el Vault está desbloqueado → auto-lock (Phase 5) y mitigación de XSS pasan a ser críticos, no opcionales.
+- Toda la superficie criptográfica ocurre en el navegador: Web Crypto y Argon2id WASM son dependencias críticas.
+
+## ADR-004 — Key derivation
+
+### Estado
+
+Accepted (2026-10-05)
+
+### Contexto
+
+Hay dos rutas que derivan de la Master Password: la de autenticación (verificador → servidor, ADR-002) y la de cifrado (Master Key → Vault Key). El navegador no trae Argon2id nativo (Web Crypto solo incluye PBKDF2), así que elegir Argon2id implica una dependencia WASM.
+
+### Decisión
+
+1. **Cliente: Argon2id vía WASM** (hash-wasm, empaquetada localmente en el bundle, sin CDN).
+   - Parámetros iniciales: m = 64 MiB, t = 3, p = 1.
+2. **Servidor: Argon2id nativo de PHP** (password_hasher de Symfony) sobre el verificador, con parámetros fijados explícitamente en configuración (mínimo OWASP: m ≥ 19 MiB, t ≥ 2; usar m = 64 MiB, t = 4).
+3. Salt aleatorio de ≥128 bits **por usuario y por ruta**: uno para autenticación y otro para cifrado. Jamás se comparten parámetros entre rutas.
+4. Salt y parámetros KDF se almacenan por usuario en claro (no son secretos) para poder migrarlos individualmente a futuro.
+5. El cálculo Argon2id del cliente se ejecuta en un Web Worker para no bloquear la UI.
+
+### Consecuencias
+
+- Argon2id es memory-hard: resiste mejor que PBKDF2 ataques con GPU/ASIC. Es la recomendación actual de OWASP.
+- Coste: una dependencia WASM crítica — pineada, auditada y empaquetada en el bundle (vínculo con la amenaza de cadena de suministro del threat model).
+- PBKDF2 queda descartado como opción por defecto; un fallback sin WASM sería una decisión explícita futura con ≥600k iteraciones SHA-256.
+- Al subir parámetros KDF a futuro, cada usuario migra en su siguiente login (los params viajan/stored por usuario).
+
+## ADR-005 — Cifrado del contenido
+
+### Estado
+
+Accepted (2026-10-05)
+
+### Contexto
+
+Definir con qué primitiva, formato y protecciones se cifran títulos, carpetas y contenido, cumpliendo la regla 5 del dominio (formato versionado) sin inventar criptografía.
+
+### Decisión
+
+1. **AES-256-GCM** con la Web Crypto API (`AES-GCM`), clave de 256 bits (la Vault Key de ADR-003).
+2. **IV aleatorio de 96 bits por cada operación** de cifrado, generado con `crypto.getRandomValues`. Nunca se reutiliza un IV con la misma clave.
+3. **AAD (additional data):** `{id, type, vaultId, v}` — cada ciphertext queda sellado a su registro; reubicar ciphertexts entre filas rompe el descifrado. Requiere IDs UUID v4 generados por el cliente (decisión adoptada junto con este ADR).
+4. **Envelope versionado** (regla 5) en cada campo cifrado:
+
+```json
+{ "v": 1, "alg": "A256GCM", "iv": "<b64: 12B>", "ct": "<b64: ciphertext||tag>" }
+```
+
+5. Tag GCM de 128 bits verificado en cada descifrado — la integridad la aporta GCM, no se añade MAC aparte.
+6. Prohibido: AES-CBC sin MAC, XOR, IVs incrementales persistentes, reutilizar IVs, compartir salts con la ruta de autenticación.
+
+### Consecuencias
+
+- Cifrado 100% nativo de Web Crypto: la única dependencia criptográfica sigue siendo Argon2id WASM.
+- Colisión de IV: con IV aleatorio de 96 bits el límite de seguridad de GCM ronda los 2^32 mensajes por clave — impensable en un gestor personal; ante crecimiento, se re-clavea al subir de versión.
+- Versionado: cada envelope lleva `v`; los items se re-cifran en cliente cuando se descifran con versión antigua (migración perezosa, regla 5).
+- El AAD exige coherencia id/tipo/vault: mover un Secret **de Vault** implica re-cifrarlo en cliente (cambia el AAD); moverlo **de carpeta**, no.
+
 ## Decisiones iniciales pendientes
 
-- ADR-003 — Modelo zero-knowledge
-- ADR-004 — Algoritmo de KDF
-- ADR-005 — Algoritmo de cifrado
 - ADR-006 — Sesiones / cookies / tokens (resuelto en ADR-002, punto 5)
 - ADR-007 — Estructura Angular
 - ADR-008 — Despliegue

@@ -97,3 +97,33 @@ Plantilla fija para cada entrada:
 ### Siguiente paso
 
 - Phase 0 restante: threat model completo y ADR-003 a ADR-005 (modelo zero-knowledge, KDF, cifrado).
+
+---
+
+## 2026-10-05 — ADR-003/004/005: criptografía decidida y threat model completado
+
+### Qué hice
+
+- Escribí tres ADRs (todos Accepted):
+  - **ADR-003 — Jerarquía de claves:** Master Password → Master Key (cliente) → unwrap → Vault Key aleatoria de 256 bits generada en el registro y guardada envuelta en servidor. Unlock/lock es 100% cliente. El servidor solo ve envoltorios y metadata.
+  - **ADR-004 — KDF:** Argon2id en cliente vía WASM (hash-wasm, m=64MiB, t=3, p=1, en Web Worker) + Argon2id nativo de PHP en el servidor. Salt y params distintos por usuario y por ruta.
+  - **ADR-005 — Cifrado:** AES-256-GCM nativo de Web Crypto, IV aleatorio de 96 bits por operación, AAD `{id, type, vaultId, v}` con IDs UUID v4 generados por el cliente, envelope JSON versionado `{v, alg, iv, ct}`.
+- Enmendé la consecuencia de ADR-002 sobre cambio de Master Password: ahora es re-envolver una clave, no re-cifrar todo.
+- `SECURITY.md`: diagrama del modelo actualizado, §4 de «investigar» a decisiones cerradas (tabla), threat model completado con estado por amenaza + amenaza nueva de cadena de suministro.
+- `API.md`: register/login con material de claves, fin de endpoints unlock/lock (cliente), ejemplo de secreto con id cliente y envelope.
+- `PLAN.md`: Phase 6 — solo quedan «Tests criptográficos» como puerta antes de implementar.
+
+### Qué aprendí
+
+- La Vault Key envuelta es la pieza que hace barato el cambio de Master Password y además habilita el recovery kit futuro: una decisión (jerarquía de claves) resolvió dos problemas.
+- Argon2id no existe en Web Crypto — elegirlo es aceptar una dependencia WASM crítica; por eso la política «sin CDN, pineada, empaquetada» no es paranoia: el que sirve el JS sirve la cripto.
+- El AAD convierte un ataque silencioso (reubicar ciphertexts entre filas de la BD) en un fallo ruidoso de descifrado: seguridad que sale de usar bien AES-GCM, no de inventar nada.
+- El threat model quedó con una conclusión incómoda pero honesta: el riesgo residual dominante de un gestor web es el servidor que sirve el JavaScript — no se elimina, se documenta y se reduce.
+
+### Bloqueos
+
+- Ninguno.
+
+### Siguiente paso
+
+- Phase 0 restante: modelo de datos y OpenAPI. Después, Phase 1 (Symfony bootstrap).

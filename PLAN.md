@@ -82,12 +82,12 @@ Login + dashboard.
 
 Antes de implementar:
 
-- [ ] Threat model revisado
-- [ ] Primitive choices documentadas
-- [ ] Key derivation definida
-- [ ] Encryption format versionado
+- [x] Threat model revisado
+- [x] Primitive choices documentadas
+- [x] Key derivation definida
+- [x] Encryption format versionado
 - [ ] Tests criptográficos
-- [ ] Documentar pérdida de Master Password
+- [x] Documentar pérdida de Master Password
 
 Después:
 

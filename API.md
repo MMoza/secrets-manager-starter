@@ -24,11 +24,15 @@ Dado un email, devuelve salt y parámetros KDF del verificador de autenticación
 
 ### POST /api/auth/register
 
-Crea un usuario: email + salt/parámetros + verificador.
+Crea un usuario con material generado en el cliente:
+
+- email
+- salt y parámetros KDF de autenticación + verificador
+- salt y parámetros KDF de cifrado + Vault Key envuelta (ADR-003)
 
 ### POST /api/auth/login
 
-Verifica el verificador enviado. Si es correcto, crea la sesión (cookie HttpOnly) y rota el id de sesión.
+Verifica el verificador enviado. Si es correcto, crea la sesión (cookie HttpOnly), rota el id de sesión y devuelve el material para desenvolver la Vault Key (salt/params de cifrado + clave envuelta).
 
 ### POST /api/auth/logout
 
@@ -44,15 +48,7 @@ Lista los Vaults del usuario (regla 8: múltiples Vaults personales).
 
 Obtiene un Vault.
 
-### POST /api/vaults/{id}/unlock
-
-Inicializa/desbloquea el Vault según el modelo criptográfico definitivo (ADR-003 / ADR-005).
-
-### POST /api/vaults/{id}/lock
-
-Bloquea el Vault localmente.
-
-Nota: no hay endpoint de búsqueda — la búsqueda es client-side (regla 10).
+Nota: desbloquear/bloquear es estado 100% del cliente (ADR-003) — no hay endpoints de unlock/lock, porque el servidor no participa en esa operación ni guarda estado de desbloqueo. Tampoco hay endpoint de búsqueda: la búsqueda es client-side (regla 10).
 
 ## Secrets
 
@@ -64,17 +60,16 @@ Devuelve solo metadata estructural en claro (regla 9): id, tipo, timestamps, per
 
 ### POST /api/secrets
 
-Crea un secreto cifrado. El título viaja cifrado (regla 9).
+Crea un secreto cifrado. El id lo genera el cliente (UUID v4) y el título viaja cifrado (regla 9). Cada campo cifrado usa el envelope versionado de ADR-005 y se sella con AAD `{id, type, vaultId, v}`.
 
 Ejemplo conceptual:
 
 ```json
 {
+  "id": "uuid-v4-generado-por-el-cliente",
   "type": "password",
-  "encryptedTitle": "...",
-  "encryptedPayload": "...",
-  "nonce": "...",
-  "version": 1
+  "encryptedTitle": { "v": 1, "alg": "A256GCM", "iv": "...", "ct": "..." },
+  "encryptedPayload": { "v": 1, "alg": "A256GCM", "iv": "...", "ct": "..." }
 }
 ```
 
@@ -98,7 +93,7 @@ Lista carpetas.
 
 ### POST /api/folders
 
-Crea una carpeta.
+Crea una carpeta. El id lo genera el cliente (UUID v4); el nombre viaja cifrado (regla 9).
 
 ### PUT /api/folders/{id}
 

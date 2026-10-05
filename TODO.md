@@ -3,9 +3,9 @@
 ## Diseño
 
 - [x] Resolver preguntas abiertas de DOMAIN.md
-- [ ] Completar threat model
+- [x] Completar threat model
 - [x] Decidir autenticación
-- [ ] Decidir criptografía
+- [x] Decidir criptografía
 - [ ] Definir modelo de datos
 - [ ] Definir OpenAPI
 
