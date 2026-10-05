@@ -195,6 +195,7 @@ Accepted (2026-10-05)
 
 - Mucho menos boilerplate que NgRx: la curva de aprendizaje va de signals a estado global solo si hace falta.
 - El interceptor CSRF es el único punto donde el contrato OpenAPI toca el código de forma transversal.
+- *Enmienda (Phase 4):* ese interceptor CSRF resultó ser el `xsrfInterceptorFn` que `provideHttpClient()` registra de forma central — se fija con `withXsrfConfiguration` a los nombres del contrato (`XSRF-TOKEN`/`X-XSRF-TOKEN`, los mismos que el `XsrfSubscriber`) y añade la cabecera en toda mutación mismo-origen. No hay código propio que mantener; la comprobación vive en ADR-010.
 - Sin SSR: el cliente depende de que la API esté disponible en el mismo origen o con CORS configurado — predecible para el despliegue previsto.
 - La estructura `core/shared/features` es un convencionalismo ampliamente usado: transferible a otros proyectos Angular.
 
@@ -226,6 +227,53 @@ Phase 3 implementa ADR-002 con Symfony Security, pero quedaban decisiones de imp
 - Verificación dummy con un hash Argon2id sintético cuando el email no existe: iguala el coste temporal del Argon2id.
 - Rotación del id de sesión en login hecha explícita (`session->migrate(true)`), no delegada.
 - Tests: los limiters persisten en filesystem — `AuthTest` limpia `cache.rate_limiter` en `setUp` para que dos ejecuciones seguidas no compartan tokens.
+
+## ADR-010 — Comunicación dev Angular ↔ Symfony
+
+### Estado
+
+Accepted (2026-10-05)
+
+### Contexto
+
+Phase 4 necesita que la SPA hable con la API durante el desarrollo. `ARCHITECTURE.md` §7 deja la estrategia de despliegue pendiente (ADR-009), pero la forma de comunicarlos en local sí condiciona cómo se configuran cookies y CORS desde el primer día. La sesión es una cookie `SameSite=Lax` (ADR-002): entre orígenes distintos (`localhost:4200` vs `127.0.0.1:8000`) el navegador no la enviaría en peticiones XHR salvo `SameSite=None+Secure`, que exige HTTPS.
+
+### Decisión
+
+1. **Proxy del dev-server de Angular** (`frontend/proxy.conf.json`, referenciado desde `angular.json`): `ng serve` reenvía `/api` a `http://127.0.0.1:8000` (donde corre `symfony serve`), sin reescribir rutas — el contrato ya usa prefijo `/api`.
+2. **Todo es mismo origen en desarrollo**: el navegador solo ve `localhost:4200`, así que la cookie de sesión y la `XSRF-TOKEN` viajan sin CORS y sin cambiar la configuración de Symfony.
+3. **CORS queda pendiente en ADR-009**: si el despliegue separa estáticos y API en dominios distintos, se habilitará allí (o se servirá la SPA desde el mismo origen), no en desarrollo.
+
+### Consecuencias
+
+- Cero configuración de seguridad en el backend para desarrollo; `security.yaml` no sabe que existe Angular.
+- El interceptor XSRF de `HttpClient` (ADR-007, enmienda) solo actúa en peticiones mismo-origen: con el proxy eso se cumple siempre; si algún día se llama a otro origen, la cabecera no se añade y el backend respondería 403 — señal de que la config de despliegue está incompleta.
+- El contrato (`/api/...` relativo) es idéntico en dev y en producción: la misma SPA funciona contra el proxy o contra la API publicada en el mismo origen.
+
+## ADR-011 — Argon2id en el navegador con hash-wasm
+
+### Estado
+
+Accepted (2026-10-05)
+
+### Contexto
+
+ADR-004 fija Argon2id con dependencia WASM y Web Worker, pero no elegía la librería ni el momento. El login de Phase 4 exige derivar el verificador contra `prelogin` — sin derivación real no hay login real —, mientras que Phase 6 (Cryptography) está reservada al formato de cifrado del contenido.
+
+### Decisión
+
+1. **hash-wasm 4.12 (WASM, MIT)** como implementación de Argon2id en cliente. La ruta de autenticación cae en Phase 4 porque el login la necesita; Phase 6 se centra en la ruta de cifrado (Master Key, envoltura AES-256-GCM, versionado).
+2. **Web Worker dedicado por derivación** (`argon2.worker.ts`): cada login crea su worker, espera el resultado y lo termina — sin estado criptográfico vivo entre peticiones y sin bloquear la UI. La lógica vive en una función pura (`deriveVerifier`) para testearla sin worker.
+3. **Parámetros exactamente los de `prelogin`** (por usuario); salida en binario y codificada a base64 en el cliente — hash-wasm no admite `outputType: 'base64'`.
+4. **Invariante PHP ↔ JS anclado por vector fijo**: `sodium_crypto_pwhash` (Argon2id, p=1) y `hash-wasm` deben producir el mismo verificador; el mismo vector está en `derive-verifier.spec.ts` (frontend) y en `CreateDevUserCommandTest` (backend).
+5. **Mientras no hay UI de registro, `app:create-dev-user`** crea usuarios de prueba simulando al cliente en PHP (`DevUserMaterialFactory`).
+
+### Consecuencias
+
+- Login end-to-end real desde Phase 4; el login y el registro comparten la misma derivación por definición.
+- Los tests unitarios no pueden crear Workers (jsdom): `Verifier` es un servicio intercambiable en TestBed — un seam de testing, no una abstracción de producción.
+- Si alguna vez divergen PHP y JS (versión de Argon2, params distintos), falla el vector en vez de fallar el login en producción con un 401 incomprensible.
+- El envoltorio de la Vault Key que genera el comando no lleva AAD todavía: Phase 6 fijará el AAD exacto (ADR-005) y habrá que ajustar la factory.
 
 ## Decisiones iniciales pendientes
 

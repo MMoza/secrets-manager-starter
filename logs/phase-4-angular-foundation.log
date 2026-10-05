@@ -1,0 +1,53 @@
+# Development Log — Phase 4: Angular Foundation
+
+Un archivo por fase de `PLAN.md`. Las fases completadas se cierran y no se tocan.
+
+Plantilla fija para cada entrada:
+
+- **Qué hice**
+- **Qué aprendí**
+- **Bloqueos**
+- **Siguiente paso**
+
+---
+
+## 2026-10-05 — Proyecto Angular, login real end-to-end y dashboard
+
+### Qué hice
+
+- **Decisiones de diseño con el usuario antes de tocar código** (README principio 6): ubicación `frontend/` en la raíz, proxy del dev-server (ADR-010), Argon2id real ya en Phase 4 con hash-wasm (ADR-011), comando `app:create-dev-user` para usuarios de prueba, tests desde la propia fase con Vitest y CSS puro.
+- `ng new` con Angular 22.2: standalone, routing, Vitest (runner por defecto), naming de estilo 2025 (`app.ts`/clase `App`), `proxy.conf.json` reenviando `/api` a `symfony serve` (`127.0.0.1:8000`) y hash-wasm como dependencia.
+- Estructura de ADR-007/`FRONTEND.md`: `core/{auth,crypto,guards,http}`, `shared/models`, `features/{auth/login,dashboard}`, `layout/`.
+- `shared/models/auth.models.ts`: tipos de `openapi.yaml` (`KdfParams`, `Envelope`, `SessionResponse`, `Problem`).
+- `core/crypto`: `deriveVerifier` (función pura con hash-wasm: decodifica el salt de prelogin, argon2id con sus params, devuelve base64), `argon2.worker.ts` (worker que la ejecuta) y `Verifier` (servicio que crea un worker por derivación y lo termina).
+- `core/auth`: `AuthApi` (prelogin/login/session/logout contra `/api/auth`) y `Auth` (signals `status`/`session`/`email`, `restore()` al arrancar, `login()` en dos pasos con `expire()` en fallo, `logout()`).
+- `app.config.ts`: `provideHttpClient` con `withXsrfConfiguration` a los nombres del contrato + `sessionExpiryInterceptor`, y `provideAppInitializer(() => inject(Auth).restore())` para restaurar la sesión antes del primer `navigate`.
+- Rutas perezosas con `loadComponent`: `authGuard` (→ `/login` sin sesión) y `guestGuard` (→ `/dashboard` si ya hay sesión); wildcard al dashboard.
+- `sessionExpiryInterceptor`: un 401 de `/api` limpia el estado y redirige a `/login`, repropagando el error a quien lo llamó.
+- UI: `layout/Header` (marca, email de la sesión, logout), `features/auth/login` (Reactive Forms: validación, señal de envío, errores problem+json traducidos — 404 de prelogin, 401 indistinguible, 429 con `Retry-After`, sin conexión) y `features/dashboard` (sesión activa + placeholder de Phase 5). Variables de tema y piezas compartidas en `styles.css`.
+- Backend: `DevUserMaterialFactory` (sodium_crypto_pwhash con los params del cliente, m = 64 MiB, t = 3, p = 1; salts distintos por ruta; vault key envuelta con AES-256-GCM sin AAD) + comando `app:create-dev-user` (aviso si la contraseña no llega a 12 caracteres, rechazo de emails duplicados).
+- Tests: **12 Vitest** (Auth: restore 200/401, login con aserción de params y cuerpo, 401 propagado, logout; authGuard/guestGuard; shell; vector argon2id) y **3 PHP** (vector, comando → prelogin → login por HTTP, duplicado). Resultado: frontend 12/12, backend **25 tests, 126 assertions OK**, `lint:container` en verde.
+- Docs: `PLAN.md` Phase 4 10/10, `TODO.md` Frontend (bootstrap, shell, authentication), `DECISIONS.md` ADR-010 y ADR-011 + enmienda en ADR-007 (el interceptor CSRF es el de `HttpClient`).
+- Smoke test HTTP por el proxy: `GET /` 200, health vía proxy 200, prelogin → derivación con hash-wasm en node → login 200 → session 200 con cookies `PHPSESSID` + `XSRF-TOKEN` (64 hex).
+
+### Qué aprendí
+
+- **Angular 22 ya trae el interceptor XSRF central**: `provideHttpClient()` registra `xsrfInterceptorFn` — cookie `XSRF-TOKEN` → cabecera `X-XSRF-TOKEN` en toda mutación mismo-origen, exactamente el contrato de ADR-007. Antes de escribir uno propio se leyó el font del paquete (`_module-chunk.mjs`): mismos nombres que el `XsrfSubscriber`, cero código que mantener; solo hizo falta `withXsrfConfiguration` para dejarlo explícito. Existe además `withNoXsrfProtection()`.
+- **El CLI nuevo no pregunta y renombra distinto**: archivos sin sufijo (`login.ts`, no `login.component.ts`), clase `Login`, decorador **`@Service()`** nuevo (auto-provided, la alternativa moderna a `@Injectable({providedIn: 'root'})`), `styleUrl` singular e `imports` en el decorador sin `standalone: true`. Conviene generar uno de cada cosa en seco y mirar el resultado antes de escribir el resto a mano.
+- **El Web Worker se empaqueta solo** con `new Worker(new URL('./argon2.worker', import.meta.url), { type: 'module' })`: el builder genera el chunk `worker-*.js`. `/// <reference lib="webworker" />` en el fichero del worker aporta los tipos (`DedicatedWorkerGlobalScope`) sin tocar el tsconfig; `skipLibCheck` evita el solape dom/webworker.
+- **hash-wasm no admite `outputType: 'base64'`** (solo `hex`/`binary`/`encoded`), pese a lo que sugiera su interfaz de tipos: en runtime rechaza. El camino es `binary` → `btoa`. Y el salt hay que pasarlo como `Uint8Array` decodificado, nunca como string base64.
+- **Argon2id es determinista entre implementaciones**: `sodium_crypto_pwhash` (opslimit = t, memlimit = bytes, p = 1 fijo) y `hash-wasm` producen bytes idénticos — verificado en consola antes de escribir código. El vector fijo vive en ambos suites de tests (frontend y backend): si un día divergen los mundos, falla un test, no el login en producción con un 401 mudo.
+- **`provideAppInitializer` resuelve la carrera con los guards**: restaurar la sesión antes del primer `navigate` garantiza que el guard solo vea `authenticated`/`anonymous`. El 401 de `GET /auth/session` es el camino normal de "sin sesión", no un error que deba reventar el arranque.
+- **Un login fallido debe dejar `anonymous` de forma explícita**: el primer test lo descubrió — en producción el initializer ya había pasado por `anonymous`, en el TestBed el estado quedaba en `loading` y las semánticas divergían. `catch → expire() → rethrow`.
+- **El interceptor de sesión no distingue "login fallido" de "sesión caducada"** y no hace falta: el 401 del formulario llega a la misma ruta, pero `router.navigate(['/login'])` sobre la URL actual es no-op (`onSameUrlNavigation: 'ignore'`) y el formulario conserva sus valores, mientras el componente recibe el error para mostrarlo.
+- **`KernelTestCase::runCommand()` ya existe** (estático): un método privado con ese nombre en la subclase revienta con un fatal de PHP (*Cannot make static method non static*). Se renombró a `executeCommand()`; y el `Application` de consola sobre kernel de test es `Symfony\Bundle\FrameworkBundle\Console\Application` (namespace completo).
+- La cookie `XSRF-TOKEN` del backend es `bin2hex(random_bytes(32))` (64 hex): caracteres seguros para cookie, sin urlencoding que decodificar en el cliente.
+
+### Bloqueos
+
+- Sin navegador de escritorio conectado a la sesión (herramienta de browser experimental desactivada), el recorrido GUI quedó pendiente. El smoke test cubrió el mismo camino por HTTP a través del proxy con derivación hash-wasm real (prelogin → login → session, cookies en jar). Repetir a mano con `symfony serve` + `ng serve` cuando se conecte el navegador.
+- El CSRF sobre una mutación real sigue pendiente de Phase 5 (mismos endpoints que en Phase 3); de momento lo cubren los tests unitarios del subscriber y la configuración explícita de `HttpClient`.
+
+### Siguiente paso
+
+- Phase 5 — Vault (`PLAN.md` Phase 5): CRUD de metadata de vaults y secretos con nombres cifrados en cliente, carpetas, búsqueda client-side, UI responsive y auto-lock — y con endpoints reales a mano, el CSRF completo por HTTP.

@@ -59,20 +59,20 @@ Resultado:
 
 ## Phase 4 — Angular Foundation
 
-- [ ] Crear proyecto
-- [ ] Components
-- [ ] Routing
-- [ ] Services
-- [ ] Dependency Injection
-- [ ] HttpClient
-- [ ] Forms
-- [ ] Signals
-- [ ] Guards
-- [ ] Interceptors
+- [x] Crear proyecto
+- [x] Components
+- [x] Routing
+- [x] Services
+- [x] Dependency Injection
+- [x] HttpClient
+- [x] Forms
+- [x] Signals
+- [x] Guards
+- [x] Interceptors
 
 Resultado:
 
-Login + dashboard.
+Login + dashboard. ✅ Login real end-to-end contra la API (prelogin → verificador Argon2id en Web Worker → login → sesión restaurada al cargar) con dashboard protegido por guards; **12 tests frontend (Vitest) y 25 tests backend, 126 assertions OK**, más smoke test por HTTP a través del proxy del dev-server.
 
 ## Phase 5 — Vault
 

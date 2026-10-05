@@ -22,9 +22,9 @@
 
 ## Frontend
 
-- [ ] Angular bootstrap
-- [ ] App shell
-- [ ] Authentication
+- [x] Angular bootstrap
+- [x] App shell
+- [x] Authentication
 - [ ] Vault
 - [ ] Secret editor
 - [ ] Auto-lock
