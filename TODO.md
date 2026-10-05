@@ -4,7 +4,7 @@
 
 - [x] Resolver preguntas abiertas de DOMAIN.md
 - [ ] Completar threat model
-- [ ] Decidir autenticación
+- [x] Decidir autenticación
 - [ ] Decidir criptografía
 - [ ] Definir modelo de datos
 - [ ] Definir OpenAPI

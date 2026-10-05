@@ -89,14 +89,13 @@ Mitigaciones:
 
 ### Robo de sesión
 
-Evaluar:
+Decisión (ADR-002): sesión server-side en cookie de Symfony.
 
-- cookies HttpOnly
-- Secure
-- SameSite
-- CSRF
-- expiración
-- rotación
+- Cookie HttpOnly (no accesible desde JavaScript), Secure y SameSite=Lax.
+- CSRF obligatorio en toda operación de mutación.
+- Rotación del id de sesión al hacer login (mitiga session fixation).
+- Expiración por idle timeout; logout invalida la sesión en servidor.
+- La sesión autoriza únicamente la metadata permitida: **no** desbloquea el Vault. El Vault descifrado es estado del cliente, así que robar la cookie no da acceso al contenido en claro.
 
 ### Compromiso del servidor
 

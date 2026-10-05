@@ -68,3 +68,32 @@ Plantilla fija para cada entrada:
 ### Siguiente paso
 
 - Phase 0 restante: threat model completo, ADR-002 (autenticación) y ADR-003 a ADR-005 (criptografía).
+
+---
+
+## 2026-10-05 — ADR-002: Autenticación decidida
+
+### Qué hice
+
+- Escribí **ADR-002 — Autenticación (Accepted)** en `DECISIONS.md` con tres decisiones base:
+  1. Credencial única estilo Bitwarden: la Master Password es también la de login.
+  2. El cliente envía un verificador derivado (KDF/salt propios); el servidor guarda solo su hash Argon2id.
+  3. Sesión en cookie de Symfony: HttpOnly, Secure, SameSite=Lax, rotación de id al login, CSRF obligatorio.
+- Flujo de login en dos pasos: `prelogin` (devuelve salt/params del verificador) → `login` (cliente deriva y envía).
+- Sin 2FA de login en MVP (el TOTP del plan es feature de Phase 7, no 2FA).
+- Alineé documentos: `SECURITY.md` (robo de sesión ya no es «Evaluar», está decidido), `API.md` (endpoints de auth con prelogin), `TODO.md` (tarea completada), lista de ADRs pendientes (ADR-006 queda resuelto en ADR-002).
+
+### Qué aprendí
+
+- Elegí credencial única frente a doble credencial por UX, pero el coste es real: si atacan la BD y cranean el verificador, caen login **y** contenido — la Master Password fuerte deja de ser recomendación para ser requisito (mín. 12 caracteres).
+- La separación entre ruta de verificador y ruta de Encryption Key no es detalle técnico: es lo que impide que el servidor pueda derivar claves de cifrado a partir de lo que recibe en login.
+- Sesión ≠ Vault desbloqueado: con cookie HttpOnly y cero JS legible, robar la sesión da metadata pero no contenido — la propiedad ZK protege incluso ante robo de cookies.
+- Cambiar Master Password = re-cifrar todo el Vault en cliente; es una feature cara que hay que diseñar, no un simple UPDATE.
+
+### Bloqueos
+
+- Ninguno.
+
+### Siguiente paso
+
+- Phase 0 restante: threat model completo y ADR-003 a ADR-005 (modelo zero-knowledge, KDF, cifrado).
