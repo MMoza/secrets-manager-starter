@@ -17,17 +17,17 @@
 - [ ] Application skeleton
 - [x] Doctrine
 - [x] Authentication
-- [ ] Vault
-- [ ] Secrets
+- [x] Vault
+- [x] Secrets
 
 ## Frontend
 
 - [x] Angular bootstrap
 - [x] App shell
 - [x] Authentication
-- [ ] Vault
-- [ ] Secret editor
-- [ ] Auto-lock
+- [x] Vault
+- [x] Secret editor
+- [x] Auto-lock
 
 ## DevOps
 

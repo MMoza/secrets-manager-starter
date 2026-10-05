@@ -1,0 +1,101 @@
+# Phase 5 — Vault
+
+## 2026-10-05 — ADR-012 y ADR-013: qué se cifra, con qué AAD y cómo se organiza
+
+### Qué hice
+
+- Antes de escribir código (README regla 6), dejé por escrito en `DECISIONS.md` dos decisiones con el usuario:
+  - **ADR-012 — ruta de cifrado en Phase 5**: Master Key derivada por `encKdf` en el worker existente, desenvolvimiento de la Vault Key con AES-256-GCM y envelopes para vault/folder/secret. El AAD exacto es `JSON.stringify({id, type, vaultId, v})` con ese orden de claves, donde `type` es el **rol** del campo (`vault_name` con id = vaultId, `folder_name`, `title`, `payload`); la envoltura de la Vault Key usa `{type: 'vault_key', v: 1}`. `DevUserMaterialFactory` tiene que empezar a sellar con ese AAD en esta fase, y PHP ↔ JS se anclan con vectores compartidos.
+  - **ADR-013 — vault: payload por tipo, UI y auto-lock**: formulario fijo por tipo (`password` → `{username, password, notes}`; `api_key`/`credential`/`env_var` → `{identifier, secret, notes}`; `secure_note` → `{notes}`; en MVP solo el password es obligatorio en su tipo), UI en dos rutas con tres paneles, auto-lock a los 15 min de inactividad, auto-unlock tras un login exitoso y vault demo con 3 secretos en `app:create-dev-user`.
+- Commit `21c3cf5 docs(phase5): ADR-012 y ADR-013 antes de implementar el vault`.
+
+### Qué aprendí
+
+- **El AAD es lo que convierte "cifrar" en "cifrar para este recurso"**, pero también es una superficie de fallo silenciosa: si el orden de claves de `JSON.stringify` (cliente) no coincide con `json_encode` (servidor de desarrollo), el navegador no puede leer los datos que creó el propio comando de demostración — sin error de red, solo un `CryptoError` en la consola. Fijar el AAD como *literal* en ambos suites de tests es más barato que depurarlo en la GUI.
+- La pregunta sobre "qué contiene un secreto" no tenía respuesta en el contrato: `openapi.yaml` solo ve el envelope opaco. Cerrar las 3 formas de payload antes de implementar evitó un editor de campos libres que después habría que migrar.
+
+### Bloqueos
+
+- Ninguno.
+
+### Siguiente paso
+
+- Backend del vault contra `openapi.yaml`.
+
+---
+
+## 2026-10-05 — Backend: 12 rutas de vaults, carpetas y secretos
+
+### Qué hice
+
+- `fix(phase5) 49cd191`: los DTOs anidados no validaban — añadí `#[Assert\Valid]` en los DTOs con hijos y `validationFailedStatusCode: 422` explícito en `MapQueryString` para cumplir el contrato; 3 casos nuevos en `AuthTest`.
+- `feat(phase5) be9f424`: los 3 controladores y sus 12 rutas (vaults, carpetas, secretos), DTOs de petición/respuesta, servicios (`VaultService`, `FolderService`, `SecretService`) y el voter `OwnedResourceVoter`. Recursos ajenos o inexistentes → `NotFoundHttpException` (404, nunca 403, para no filtrar existencia), ids de cliente duplicados → 422, y requisito `UUID` en las rutas para que DBAL no convierta los guids. `VaultTest` + tests del voter: **backend 34 tests, 302 assertions**, `lint:container` y esquema en sincronía.
+
+### Qué aprendí
+
+- **Un DTO anidado sin `#[Assert\Valid]` es una validación decorativa**: el validador no entra en el hijo, la petición inválida pasa como válida y el "422 del contrato" no llega nunca. Los tres tests de regresión fueron escritos primero contra el comportamiento esperado del `openapi.yaml` y fallaron justo en esa línea.
+- **El patrón "voter OWN + lanzar 404" evita duplicar autorización en cada controlador**: el voter resuelve la pertenencia (`deny` → el servicio lanza `NotFoundHttpException`), y el contrato distingue 404/422 sin que cada acción repita `if (!$this->isGranted(...))`.
+- Los DTOs del contrato sin defaults para campos obligatorios hacen que "falta el campo" sea 422 en lugar de un silencioso `''`: la forma de los datos a la entrada es parte del contrato, no un detalle de implementación.
+
+### Bloqueos
+
+- El CSRF sobre mutaciones reales por HTTP sigue pendiente de poder conducir la GUI (mismo bloqueo de Phase 4).
+
+### Siguiente paso
+
+- Slice criptográfico en Angular (Master Key, Vault Key, envelopes).
+
+---
+
+## 2026-10-06 — Frontend: slice criptográfico, estado de vault y auto-lock
+
+### Qué hice
+
+- `d52325a feat(phase5): slice criptografico — master key, vault key y envelopes`: extraje `base64.ts` de `derive-verifier`, añadí `envelope.ts` (`buildAad`, `VAULT_KEY_AAD`, `encryptEnvelope`/`decryptEnvelope` con `CryptoError`), `vault-key.ts` (la Vault Key se importa **non-extractable**), `derive-master-key.ts` y el servicio `MasterKey` (espejo de `Verifier`, worker por operación); el protocolo del worker pasó a `{op: 'verifier' | 'masterKey', ...}`. **20 tests**.
+- `c029fff feat(phase5): estado de vault — api, unlock local y cifrado en cliente`: `vault.models.ts` (tipos del contrato + vistas descifradas que solo viven en memoria), `vault-api.ts` (las 12 rutas) y `vault-state.ts`: unlock local (Master Key → desenvolver Vault Key), lock que limpia clave y datos, CRUD sellando con el AAD exacto, y efecto que bloquea al perderse la sesión. **26 tests**.
+- `719b7ac feat(phase5): auto-lock por inactividad de 15 minutos`: `AutoLock` arma el temporizador solo estando desbloqueado (efecto sobre la señal de estado), lo reinicia con `pointerdown`/`keydown`/`wheel`/`touchstart` y al saltar llama a `lock()`; arranque en `provideAppInitializer`. **30 tests** con relojes simulados.
+
+### Qué aprendí
+
+- **TS 6 es más estricto con Web Crypto**: `BufferSource` no admite `Uint8Array<ArrayBufferLike>`; los helpers base64/envelope tienen que anotar `Uint8Array<ArrayBuffer>` y `vault-key.ts` pasó por `toArrayBuffer()`. El compilador fue el que hizo visible el matiz.
+- **Un `http.expectOne` síncrono no vale cuando antes hay awaits criptográficos**: la petición se emite después de un `await`, así que el test de `VaultState` necesita `nextRequest()` basado en `vi.waitFor` (a diferencia de `Auth.restore()`, que dispara de forma síncrona al inyectarse). Los `NG0205` del primer eran promesas colgadas sobre un TestBed ya destruido, no fallos reales.
+- **La Vault Key no es una señal**: se guarda en un campo privado y nunca se expone como estado reactivo — un `effect` o un `computed` cualquiera podría capturarla en un snapshot de la UI. Las señales solo llevan `status` y datos ya descifrados.
+- **Un único disparador en el efecto de la página de vault** (estado + id de la ruta, sin combinar con suscripciones a `paramMap`) evita la doble carga al desbloquear: la primera versión con dos disparadores habría hecho `loadVaults` y `openVault` en paralelo.
+- En vitest/jsdom hay `crypto.subtle` y `crypto.randomUUID()`, pero no `Worker` (se mockea el servicio como en Phase 4) y `TestBed.flushEffects()` ejecuye los efectos creados en constructores de servicios sin fixture.
+
+### Bloqueos
+
+- La GUI sigue sin recorrerse con navegador conectado (herramienta de browser de la sesión sin activar); el comportamiento queda cubierto por tests a nivel de servicio y de componente.
+
+### Siguiente paso
+
+- UI de los tres paneles y auto-unlock tras login.
+
+---
+
+## 2026-10-06 — UI en dos rutas, auto-unlock y datos demo con vectores PHP ↔ JS
+
+### Qué hice
+
+- `21c68a0 feat(phase5): ui de vault — dashboard, tres paneles y editor`: `/dashboard` con lista de vaults, creación y prompt de unlock; `/vault/:id` con tres paneles (carpetas con crear/renombrar/borrar en línea · secretos con buscador, favoritos y filtros · editor) navegándose por pestañas en móvil con CSS puro; editor con formulario fijo por tipo, mostrar/ocultar valor, carpeta, favorito y borrado con confirmación; componente `Unlock` compartido, `errorMessage` para problem+json y botón "Bloquear" en la cabecera. La búsqueda es solo cliente sobre los datos descifrados (DOMAIN regla 10).
+- `9886e93 feat(phase5): auto-unlock de la Vault Key tras el login`: al entrar con éxito se deriva la Master Key y se desenvuelve la Vault Key en ese acto; si falla, el dashboard muestra el prompt con la sesión intacta. `login.spec` conduce el formulario real (orden login → unlock → navegación).
+- `dd8441c feat(phase5): datos demo en app:create-dev-user con el AAD del cliente`: la envoltura de la Vault Key pasó a llevar su AAD (ADR-012), la clave se genera una sola vez y se comparte con `DevDemoVaultFactory`, que crea el vault "Trabajo" con 3 secretos (password favorito, api_key y nota) cifrados con la misma fórmula que el navegador. `tests/Service/DevUserMaterialFactoryTest.php` ancla los vectores (verificador, Master Key, literales AAD, envelope de interop) y el test del comando descifra el demo de extremo a extremo como lo haría la SPA. **Backend 38 tests, 351 assertions**.
+- `784f2e1 test(phase5): vectores gemelos PHP<->JS en el navegador` y `a1ef87d feat(phase5): createSecret devuelve el id creado`. **Frontend 40 tests**; `ng build` y `lint:container` en verde.
+- Documentación: `PLAN.md` Phase 5 6/6 con resultado, `TODO.md` (Vault, Secret editor, Auto-lock, Backend Vault/Secrets) y este log. Cuenta demo local recreada (la envoltura antigua sin AAD ya no se podía desenvolver).
+
+### Qué aprendí
+
+- **`openssl_decrypt` espera el tag por parámetro y Web Crypto espera `ct||tag` concatenado**: el vector de interoperabilidad (un envelope estático sellado por PHP, descifrado por el spec del navegador) es lo que comprueba la convención en el sentido que importa — el comando crea datos que la SPA debe leer. Mi primer intento falló porque escribí el base64 de la clave a mano y me equivoqué en un carácter: los vectores se calculan, nunca se transcriben.
+- **`json_encode` escapa las barras por defecto (`\/`) y `JSON.stringify` no**: para que el AAD sea byte a byte idéntico hace falta `JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE`. El literal del test es el que fija la convención.
+- **Las derivaciones Argon2id de ambas rutas son la misma función con distinto salt** — por eso el vector de la Master Key se creó con un salt propio (`enc-kdf-vector16`) en vez de repetir el del verificador: el aislamiento entre rutas lo dan los salts (ADR-004), no el algoritmo.
+- **Conductar el formulario real en los tests de componentes** (escribir en los inputs, disparar `submit` en el `form`) en lugar de llamar a métodos `protected` con casts: prueba lo que ve la persona usuaria y sobrevive a refactors de la clase. Igualdad de criterio para el editor: se rellena, se cambia el tipo, se envía, y se comprueba el draft que llega a `VaultState`.
+- **Cambiar la envoltura invalida las cuentas existentes**: el usuario demo local se recreó con el comando (user → vaults → secretos es `CASCADE`, así que un `DELETE` por DQL y fuera). Cualquiera que tenga una cuenta creada antes de ADR-012 necesita volver a crearla — es una consecuencia esperada de cambiar un AAD, no un bug.
+
+### Bloqueos
+
+- Recorrido GUI manual (login → unlock → crear secreto → buscar → auto-lock → bloquear) pendiente de navegador conectado; el CSRF sobre una mutación real por HTTP queda para cuando se pueda hacer click en la SPA.
+- La confirmación del fix de página en blanco de Phase 4 nunca llegó explícitamente (aunque el login funcionó después en el smoke test).
+
+### Siguiente paso
+
+- Phase 6 — Cryptography: tests criptográficos, migración de versiones y materialización de la enmienda de ADR-011 (el cifrado ya está en Phase 5).

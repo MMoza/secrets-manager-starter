@@ -76,12 +76,16 @@ Login + dashboard. ✅ Login real end-to-end contra la API (prelogin → verific
 
 ## Phase 5 — Vault
 
-- [ ] Secret entity
-- [ ] CRUD metadata
-- [ ] Folders
-- [ ] Search
-- [ ] UI responsive
-- [ ] Auto-lock
+- [x] Secret entity
+- [x] CRUD metadata
+- [x] Folders
+- [x] Search
+- [x] UI responsive
+- [x] Auto-lock
+
+Resultado:
+
+`/dashboard` (lista de vaults + crear) y `/vault/:id` en tres paneles — carpetas · secretos con buscador · editor de formulario fijo por tipo — con nombres, títulos y payloads cifrados en cliente (AES-256-GCM + AAD de ADR-012), unlock y auto-lock de 15 min 100% cliente, auto-unlock tras login y vault demo en `app:create-dev-user` con vectores PHP ↔ JS anclados en ambos suites. **Backend 38 tests, 351 assertions OK; frontend 40 tests (Vitest) OK**, `lint:container` y `ng build` en verde.
 
 ## Phase 6 — Cryptography
 
