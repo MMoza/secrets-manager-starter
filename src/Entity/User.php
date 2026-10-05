@@ -6,6 +6,8 @@ use App\Repository\UserRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
+use Symfony\Component\Security\Core\User\UserInterface;
 
 /**
  * Cuenta de usuario — MODEL.md §1.
@@ -17,7 +19,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: UserRepository::class)]
 #[ORM\Table(name: 'user')]
 #[ORM\HasLifecycleCallbacks]
-class User
+class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
     use TimestampableTrait;
 
@@ -76,6 +78,33 @@ class User
     public function getId(): ?string
     {
         return $this->id;
+    }
+
+    // --- Symfony Security (ADR-002) ---
+
+    public function getUserIdentifier(): string
+    {
+        return (string) $this->email;
+    }
+
+    public function getRoles(): array
+    {
+        return ['ROLE_USER'];
+    }
+
+    public function eraseCredentials(): void
+    {
+        // El servidor nunca tiene credenciales en claro que borrar:
+        // recibe el verificador derivado en cliente, no la Master Password
+    }
+
+    /**
+     * Hash Argon2id del verificador (no la contraseña) — es lo que el
+     * hasher verifica en el login.
+     */
+    public function getPassword(): string
+    {
+        return (string) $this->verifierHash;
     }
 
     public function getEmail(): ?string

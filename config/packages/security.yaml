@@ -1,0 +1,48 @@
+# https://symfony.com/doc/current/security.html
+security:
+    password_hashers:
+        # ADR-002: el servidor hashea SIEMPRE con Argon2id (nunca 'auto',
+        # que podría elegir bcrypt). Parámetros robustos: 64 MiB, t=4, p=1
+        # (p=1 es el default de PHP: no es configurable por config).
+        App\Entity\User:
+            algorithm: argon2id
+            memory_cost: 65536
+            time_cost: 4
+
+    providers:
+        app_user_provider:
+            entity:
+                class: App\Entity\User
+                property: email
+
+    firewalls:
+        dev:
+            # Ensure dev tools and static assets are always allowed
+            pattern: ^/(_profiler|_wdt|assets|build)/
+            security: false
+        api:
+            pattern: ^/api
+            lazy: true
+            provider: app_user_provider
+            custom_authenticator: App\Security\LoginAuthenticator
+            entry_point: App\Security\JsonEntryPoint
+            access_denied_handler: App\Security\JsonAccessDeniedHandler
+            logout:
+                path: /api/auth/logout
+
+    access_control:
+        # openapi: auth es público (security: [])
+        - { path: ^/api/auth/(prelogin|register|login|logout), roles: PUBLIC_ACCESS }
+        # Healthcheck de monitorización: no exige sesión (Phase 1)
+        - { path: ^/api/health, roles: PUBLIC_ACCESS }
+        # el resto de la API exige sesión (incluye GET /api/auth/session)
+        - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
+
+when@test:
+    security:
+        password_hashers:
+            # Hashes de prueba baratos (Argon2id sigue siendo Argon2id)
+            App\Entity\User:
+                algorithm: argon2id
+                memory_cost: 10
+                time_cost: 3

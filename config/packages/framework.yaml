@@ -8,6 +8,23 @@ framework:
     #esi: true
     #fragments: true
 
+    # Límites de Phase 3 (decisión Phase 3): por endpoint, storage en
+    # cache.rate_limiter (filesystem). Claves: por defecto ip+método+ruta;
+    # el login añade el email en el propio authenticator.
+    rate_limiter:
+        login:
+            policy: fixed_window
+            limit: 5
+            interval: '1 minute'
+        prelogin:
+            policy: fixed_window
+            limit: 10
+            interval: '1 minute'
+        register:
+            policy: fixed_window
+            limit: 5
+            interval: '1 minute'
+
 when@test:
     framework:
         test: true
