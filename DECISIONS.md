@@ -262,7 +262,7 @@ ADR-004 fija Argon2id con dependencia WASM y Web Worker, pero no elegía la libr
 
 ### Decisión
 
-1. **hash-wasm 4.12 (WASM, MIT)** como implementación de Argon2id en cliente. La ruta de autenticación cae en Phase 4 porque el login la necesita; Phase 6 se centra en la ruta de cifrado (Master Key, envoltura AES-256-GCM, versionado).
+1. **hash-wasm 4.12 (WASM, MIT)** como implementación de Argon2id en cliente. La ruta de autenticación cae en Phase 4 porque el login la necesita; Phase 6 se centra en la ruta de cifrado (Master Key, envoltura AES-256-GCM, versionado). *(Enmienda Phase 5):* la ruta de cifrado se adelantó a Phase 5 porque el Vault no funciona sin ella (ADR-012); Phase 6 se queda en versionado, migración y tests criptográficos.
 2. **Web Worker dedicado por derivación** (`argon2.worker.ts`): cada login crea su worker, espera el resultado y lo termina — sin estado criptográfico vivo entre peticiones y sin bloquear la UI. La lógica vive en una función pura (`deriveVerifier`) para testearla sin worker.
 3. **Parámetros exactamente los de `prelogin`** (por usuario); salida en binario y codificada a base64 en el cliente — hash-wasm no admite `outputType: 'base64'`.
 4. **Invariante PHP ↔ JS anclado por vector fijo**: `sodium_crypto_pwhash` (Argon2id, p=1) y `hash-wasm` deben producir el mismo verificador; el mismo vector está en `derive-verifier.spec.ts` (frontend) y en `CreateDevUserCommandTest` (backend).
@@ -273,7 +273,67 @@ ADR-004 fija Argon2id con dependencia WASM y Web Worker, pero no elegía la libr
 - Login end-to-end real desde Phase 4; el login y el registro comparten la misma derivación por definición.
 - Los tests unitarios no pueden crear Workers (jsdom): `Verifier` es un servicio intercambiable en TestBed — un seam de testing, no una abstracción de producción.
 - Si alguna vez divergen PHP y JS (versión de Argon2, params distintos), falla el vector en vez de fallar el login en producción con un 401 incomprensible.
-- El envoltorio de la Vault Key que genera el comando no lleva AAD todavía: Phase 6 fijará el AAD exacto (ADR-005) y habrá que ajustar la factory.
+- El envoltorio de la Vault Key que genera el comando no lleva AAD todavía: Phase 6 fijará el AAD exacto (ADR-005) y habrá que ajustar la factory. *(Enmienda Phase 5):* el AAD de la envoltura se fijó en ADR-012 y la factory se ajusta en Phase 5 — sin el mismo AAD, el unwrap del cliente fallaría.
+
+## ADR-012 — Ruta de cifrado adelantada a Phase 5
+
+### Estado
+
+Accepted (2026-10-05)
+
+### Contexto
+
+ADR-011 dejó la ruta de cifrado (Master Key y envoltura de la Vault Key) para Phase 6, pero Phase 5 (Vault) no puede funcionar sin ella: la UI necesita descifrar nombres y títulos para enseñarlos, la búsqueda opera sobre títulos descifrados (DOMAIN regla 10) y el editor escribe payloads cifrados. Sin un adelanto mínimo, Phase 5 quedaría a medias. Se decide con el usuario: adelantar lo mínimo y dejar Phase 6 para consolidación.
+
+### Decisión
+
+1. **Se adelanta a Phase 5 el mínimo de la ruta de cifrado end-to-end**:
+   1. Master Key = Argon2id (hash-wasm, mismo Web Worker) con los `encKdf` de `SessionResponse` — nunca los de autenticación (ADR-004, rutas independientes).
+   2. Unwrap de la Vault Key con AES-256-GCM (Web Crypto) usando la Master Key.
+   3. Cifrado y descifrado de todos los envelopes (nombres de vault, carpetas, títulos y payloads) con AES-256-GCM + AAD (ADR-005).
+2. **AAD exacto por campo** — `{id, type, vaultId, v}` serializado a bytes con `JSON.stringify` en ese orden de claves:
+   - `vault_name`: `id` y `vaultId` = el id del vault.
+   - `folder_name`: `id` = carpeta, `vaultId` = su vault.
+   - `title` / `payload`: `id` = secreto, `vaultId` = su vault.
+   - `vault_key` (la envoltura de la Vault Key con la Master Key): `{type, v}` — es material de cuenta, no hay registro al que atarlo; la ligadura por usuario ya la aporta el salt exclusivo de la ruta de cifrado.
+   El `type` es el **rol del campo**, no el `SecretType`: cambiar el tipo de un secreto no obliga a re-cifrar (el servidor no lo guarda en claro como parte del AAD).
+3. **`DevUserMaterialFactory` ajusta la envoltura de la Vault Key en Phase 5** (añade el AAD): el unwrap del cliente exige que ambos mundos sellen igual.
+4. **Enmienda a ADR-011**: la ruta de cifrado ya no es de Phase 6. Phase 6 queda en versionado y migración de envelopes, endurecimiento del formato y tests criptográficos.
+
+### Consecuencias
+
+- Phase 5 crece (backend + slice criptográfico + UI) y Phase 6 se reduce a consolidación — el orden del PLAN se mantiene.
+- El AAD vende cada ciphertext a su hueco: reubicar ciphertexts entre registros o campos rompe el descifrado; mover un secreto de vault obliga a re-cifrar, moverlo de carpeta no (ADR-005).
+- PHP (comando demo) y JS deben cifrar con el mismo AAD: se ancla con un vector compartido en ambos suites de tests, igual que el verificador (ADR-011, regla 4).
+
+## ADR-013 — Vault: payload por tipo, UI en dos rutas, auto-lock y datos demo
+
+### Estado
+
+Accepted (2026-10-05)
+
+### Contexto
+
+Con el contrato (`openapi.yaml`) cerrado en Phase 0 y el slice criptográfico decidido en ADR-012, Phase 5 necesita fijar la forma interna del contenido de un secreto, la organización de la UI, la política de auto-lock y cómo generar datos de prueba. Todo se decide con el usuario antes de implementar.
+
+### Decisión
+
+1. **Payload con formulario fijo por tipo** (JSON en claro dentro de `encryptedPayload`, que el servidor ve como ciphertext opaco):
+   - `password` → `{ username, password, notes }`
+   - `api_key` · `credential` · `env_var` → `{ identifier, secret, notes }`
+   - `secure_note` → `{ notes }`
+   Campos strings; en MVP solo `password` es obligatorio en su tipo. Sin campos libres: los 5 tipos del enum quedan cubiertos con 3 formas.
+2. **UI en dos rutas con tres paneles**: `/dashboard` (lista de vaults + crear) y `/vault/:id` (carpetas · lista de secretos con buscador · editor). Responsive en CSS puro: en móvil los paneles se apilan con navegación entre ellos. La estructura de ADR-007 no cambia (`features/…`, standalone, lazy, signals).
+3. **Auto-lock: 15 minutos de inactividad** (cualquier interacción reinicia el timer). Al dispararse: se limpian Master Key, Vault Key y los datos descifrados de memoria, y aparece el prompt de Master Password. El unlock es 100% local (derive + unwrap, sin llamada al servidor); la sesión HTTP sigue viva. El timer solo corre estando desbloqueado; una recarga ya es bloqueo natural porque nada se persiste.
+4. **Tras un login exitoso se desenvuelve la Vault Key automáticamente**: el usuario acaba de entregar la Master Password y no se guarda en ningún sitio; la derivación se hace en ese acto. Una recarga posterior vuelve a pedir el unlock.
+5. **`app:create-dev-user` crea además un vault demo con 3 secretos** (password de ejemplo, api_key y nota), con nombres, títulos y payloads cifrados en PHP con la misma fórmula y AAD que el cliente (ADR-012), para poder probar lista, búsqueda y favoritos al instante.
+
+### Consecuencias
+
+- El servidor nunca valida el contenido de un payload (es ciphertext): la validación de contenido es solo cliente y la del servidor se limita a la forma del envelope (ADR-012 + contrato).
+- El comando de desarrollo simula cada vez más al cliente: el vector PHP ↔ JS de ADR-011 se extiende a los envelopes.
+- Auto-lock sin persistencia cumple FRONTEND.md (nada sensible en localStorage); el coste UX de los 15 minutos es una decisión explícita.
+- Elegir formulario fijo por tipo significa que añadir campos nuevos en el futuro es una evolución aditiva del JSON de cada tipo, no un cambio de contrato.
 
 ## Decisiones iniciales pendientes
 
