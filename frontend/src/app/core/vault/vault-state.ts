@@ -119,7 +119,8 @@ export class VaultState {
     this.secrets.set(secretViews);
   }
 
-  async createSecret(vaultId: string, draft: SecretDraft): Promise<void> {
+  /** Crea el secreto y devuelve su id para poder seleccionarlo al instante. */
+  async createSecret(vaultId: string, draft: SecretDraft): Promise<string> {
     const id = crypto.randomUUID();
     const { encryptedTitle, encryptedPayload } = await this.seal(id, vaultId, draft);
 
@@ -135,6 +136,7 @@ export class VaultState {
       }),
     );
     await this.refreshSecrets(vaultId);
+    return id;
   }
 
   async updateSecret(secretId: string, draft: SecretDraft): Promise<void> {
