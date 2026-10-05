@@ -18,6 +18,11 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard),
   },
+  {
+    path: 'vault/:id',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/vault/vault-page/vault-page').then((m) => m.VaultPage),
+  },
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   { path: '**', redirectTo: 'dashboard' },
 ];

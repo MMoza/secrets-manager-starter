@@ -1,19 +1,57 @@
-<section class="card dashboard">
-  <h1>Tu bóveda</h1>
+<section class="dashboard">
+  <h1>Tus vaults</h1>
 
-  @if (auth.session(); as session) {
+  @if (vault.status() === 'locked') {
     <p class="muted">
-      Sesión activa de <strong>{{ session.email }}</strong>. La Master
-      Password vive solo en esta pestaña: al recargar, la sesión se
-      restaura pero el vault quedará bloqueado hasta que vuelvas a
-      introducirla.
+      La Master Password vive solo en esta pestaña: al recargar o al
+      pasar 15 minutos sin actividad, el vault se bloquea y hay que
+      volver a desbloquearlo.
     </p>
-  }
+    <app-unlock />
+  } @else {
+    <p class="muted">
+      Sesión activa de <strong>{{ auth.email() }}</strong>. Todo el
+      contenido se descifra en tu navegador: el servidor solo guarda
+      ciphertext.
+    </p>
 
-  <div class="placeholder">
-    <p>
-      Los vaults, carpetas y secretos cifrados llegan en la siguiente
-      fase del proyecto.
-    </p>
-  </div>
+    <form class="create-vault" [formGroup]="form" (ngSubmit)="createVault()" novalidate>
+      <input
+        type="text"
+        formControlName="name"
+        placeholder="Nombre del nuevo vault"
+        maxlength="100"
+      />
+      <button type="submit" class="btn btn-primary" [disabled]="creating()">
+        @if (creating()) {
+          Creando…
+        } @else {
+          Crear vault
+        }
+      </button>
+    </form>
+    @if (form.controls.name.touched && form.controls.name.invalid) {
+      <p class="field-error">El nombre es obligatorio (máx. 100 caracteres).</p>
+    }
+    @if (error(); as message) {
+      <p class="form-error" role="alert">{{ message }}</p>
+    }
+
+    @if (vault.vaults().length === 0) {
+      <div class="placeholder">
+        <p>Aún no hay vaults. Crea el primero con el formulario de arriba.</p>
+      </div>
+    } @else {
+      <ul class="vault-list">
+        @for (item of vault.vaults(); track item.id) {
+          <li>
+            <a [routerLink]="['/vault', item.id]" class="card vault-card">
+              <span class="vault-name">{{ item.name }}</span>
+              <span class="vault-meta muted">Actualizado {{ item.updatedAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  }
 </section>

@@ -1,0 +1,305 @@
+.vault-page {
+  max-width: 72rem;
+  margin: 1.25rem auto;
+}
+
+.vault-head {
+  margin-bottom: 1rem;
+}
+
+.back {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 0.875rem;
+}
+
+.back:hover {
+  color: var(--accent);
+}
+
+.vault-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.vault-title h1 {
+  margin: 0.25rem 0 0;
+}
+
+.count {
+  font-size: 0.8125rem;
+}
+
+.form-error {
+  color: var(--danger);
+  font-size: 0.875rem;
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  margin: 0.75rem 0 0;
+}
+
+.retry {
+  margin-left: 0.5rem;
+}
+
+/* ── Tres paneles en escritorio; pestañas solo en móvil ───────────── */
+
+.panel-tabs {
+  display: none;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.panel-tabs button {
+  flex: 1;
+}
+
+.panel-tabs button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.panels {
+  display: grid;
+  grid-template-columns: 220px minmax(240px, 1fr) minmax(300px, 1.3fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.panel {
+  min-width: 0;
+}
+
+.panel h2 {
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 0 0 0.6rem;
+}
+
+/* ── Panel de carpetas ───────────────────────────────────────────── */
+
+.folder-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.folder-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.folder-item {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.9375rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.folder-item:hover {
+  border-color: var(--border);
+}
+
+.folder-item.active {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  font-weight: 600;
+}
+
+.folder-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-actions {
+  display: flex;
+  gap: 0.15rem;
+}
+
+.icon-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.875rem;
+  cursor: pointer;
+  padding: 0.25rem 0.3rem;
+  border-radius: 4px;
+}
+
+.icon-btn:hover {
+  background: var(--border);
+  color: var(--text);
+}
+
+.rename-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  font-size: 0.9375rem;
+}
+
+.rename-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.new-folder {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+}
+
+.new-folder input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.9375rem;
+}
+
+.new-folder .btn {
+  padding: 0.45rem 0.7rem;
+  font-size: 0.875rem;
+}
+
+/* ── Panel de lista ──────────────────────────────────────────────── */
+
+.list-head {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.search {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.9375rem;
+}
+
+.search:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+
+.list-head .btn.selected {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.secret-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.secret-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.secret-item:hover {
+  border-color: var(--accent);
+}
+
+.secret-item.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.secret-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.secret-meta {
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.star {
+  color: var(--accent);
+}
+
+.empty {
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  padding: 1.5rem 1rem;
+  text-align: center;
+  font-size: 0.9375rem;
+}
+
+.empty p {
+  margin: 0;
+}
+
+.placeholder-editor {
+  text-align: center;
+  padding: 2.5rem 1.5rem;
+}
+
+.placeholder-editor p {
+  margin: 0 0 1rem;
+}
+
+/* ── Móvil: un panel a la vez, navegado por pestañas ─────────────── */
+
+@media (max-width: 900px) {
+  .panel-tabs {
+    display: flex;
+  }
+
+  .panels {
+    grid-template-columns: 1fr;
+  }
+
+  .panel {
+    display: none;
+  }
+
+  .panel.active {
+    display: block;
+  }
+}

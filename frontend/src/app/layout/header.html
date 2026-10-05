@@ -4,6 +4,16 @@
   <nav class="header-nav">
     @if (auth.status() === 'authenticated') {
       <span class="header-email" title="Sesión activa">{{ auth.email() }}</span>
+      @if (vault.status() === 'unlocked') {
+        <button
+          type="button"
+          class="btn btn-quiet"
+          title="Bloquear el vault ahora"
+          (click)="vault.lock()"
+        >
+          🔒 Bloquear
+        </button>
+      }
       <button type="button" class="btn btn-quiet" (click)="logout()">Cerrar sesión</button>
     } @else if (auth.status() === 'anonymous') {
       <a routerLink="/login" class="btn btn-quiet">Entrar</a>

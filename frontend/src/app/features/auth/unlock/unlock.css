@@ -1,0 +1,52 @@
+.unlock {
+  max-width: 26rem;
+}
+
+.unlock h2 {
+  margin-top: 0;
+}
+
+.unlock form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.unlock label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.unlock input {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 1rem;
+}
+
+.unlock input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+
+.unlock .btn {
+  margin-top: 0.75rem;
+}
+
+.field-error {
+  color: var(--danger);
+  font-size: 0.8125rem;
+  margin: 0;
+}
+
+.form-error {
+  color: var(--danger);
+  font-size: 0.875rem;
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  margin: 0.75rem 0 0;
+}

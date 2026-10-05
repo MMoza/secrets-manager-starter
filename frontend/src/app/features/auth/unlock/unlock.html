@@ -1,0 +1,33 @@
+<section class="card unlock">
+  <h2>Vault bloqueado</h2>
+  <p class="muted">
+    Introduce tu Master Password para desenvolver la Vault Key. Se deriva
+    en tu navegador y no se guarda en ningún sitio.
+  </p>
+
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <label for="unlock-password">Master Password</label>
+    <input
+      id="unlock-password"
+      type="password"
+      formControlName="password"
+      autocomplete="current-password"
+      placeholder="Master Password"
+    />
+    @if (form.controls.password.touched && form.controls.password.invalid) {
+      <p class="field-error">La contraseña es obligatoria.</p>
+    }
+
+    @if (error(); as message) {
+      <p class="form-error" role="alert">{{ message }}</p>
+    }
+
+    <button type="submit" class="btn btn-primary" [disabled]="submitting()">
+      @if (submitting()) {
+        Desbloqueando…
+      } @else {
+        Desbloquear
+      }
+    </button>
+  </form>
+</section>

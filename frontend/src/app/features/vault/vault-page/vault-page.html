@@ -1,0 +1,169 @@
+<div class="vault-page">
+  @if (vault.status() === 'locked') {
+    <app-unlock />
+  } @else if (loading()) {
+    <p class="muted">Abriendo el vault…</p>
+  } @else {
+    <header class="vault-head">
+      <a routerLink="/dashboard" class="back">← Tus vaults</a>
+      <div class="vault-title">
+        <h1>{{ vault.activeVault()?.name ?? 'Vault' }}</h1>
+        <span class="muted count">{{ vault.secrets().length }} secretos</span>
+      </div>
+      @if (error(); as message) {
+        <p class="form-error" role="alert">
+          {{ message }}
+          <button type="button" class="btn btn-quiet retry" (click)="retry()">Reintentar</button>
+        </p>
+      }
+    </header>
+
+    <nav class="panel-tabs" aria-label="Paneles del vault">
+      <button type="button" [class.active]="mobilePanel() === 'folders'" (click)="mobilePanel.set('folders')">
+        Carpetas
+      </button>
+      <button type="button" [class.active]="mobilePanel() === 'list'" (click)="mobilePanel.set('list')">
+        Secretos
+      </button>
+      <button type="button" [class.active]="mobilePanel() === 'editor'" (click)="mobilePanel.set('editor')">
+        Editor
+      </button>
+    </nav>
+
+    <div class="panels">
+      <!-- Panel 1: carpetas -->
+      <aside class="panel folders" [class.active]="mobilePanel() === 'folders'">
+        <h2>Carpetas</h2>
+        <ul class="folder-list">
+          <li>
+            <button
+              type="button"
+              class="folder-item"
+              [class.active]="folderFilter() === null"
+              (click)="selectFolder(null)"
+            >
+              <span>Todos</span>
+              <span class="count">{{ vault.secrets().length }}</span>
+            </button>
+          </li>
+          @for (folder of vault.folders(); track folder.id) {
+            <li class="folder-row">
+              @if (renamingId() === folder.id) {
+                <input
+                  #renameInput
+                  class="rename-input"
+                  type="text"
+                  maxlength="100"
+                  [value]="renameValue()"
+                  (input)="renameValue.set(renameInput.value)"
+                  (keyup.enter)="confirmRename(folder)"
+                  (keyup.escape)="cancelRename()"
+                  (blur)="confirmRename(folder)"
+                />
+              } @else {
+                <button
+                  type="button"
+                  class="folder-item"
+                  [class.active]="folderFilter() === folder.id"
+                  (click)="selectFolder(folder.id)"
+                >
+                  <span class="folder-name">{{ folder.name }}</span>
+                  <span class="count">{{ folderCounts().get(folder.id) ?? 0 }}</span>
+                </button>
+                <span class="folder-actions">
+                  <button type="button" class="icon-btn" title="Renombrar" (click)="startRename(folder)">✎</button>
+                  <button type="button" class="icon-btn" title="Eliminar" (click)="deleteFolder(folder)">✕</button>
+                </span>
+              }
+            </li>
+          }
+        </ul>
+
+        <form class="new-folder" (ngSubmit)="createFolder()">
+          <input
+            #newFolder
+            type="text"
+            placeholder="Nueva carpeta"
+            maxlength="100"
+            [value]="newFolderName()"
+            (input)="newFolderName.set(newFolder.value)"
+          />
+          <button type="submit" class="btn" [disabled]="!newFolderName().trim()">Añadir</button>
+        </form>
+      </aside>
+
+      <!-- Panel 2: lista + buscador -->
+      <section class="panel list" [class.active]="mobilePanel() === 'list'">
+        <div class="list-head">
+          <input
+            #searchInput
+            class="search"
+            type="search"
+            placeholder="Buscar en este vault…"
+            [value]="search()"
+            (input)="search.set(searchInput.value)"
+          />
+          <button
+            type="button"
+            class="btn"
+            [class.selected]="favoritesOnly()"
+            (click)="toggleFavorites()"
+            title="Solo favoritos"
+          >
+            ★ Favoritos
+          </button>
+          <button type="button" class="btn btn-primary" (click)="startNew()">+ Nuevo</button>
+        </div>
+
+        @if (visibleSecrets().length === 0) {
+          <div class="empty muted">
+            @if (vault.secrets().length === 0) {
+              <p>Aún no hay secretos en este vault. Crea el primero con «+ Nuevo».</p>
+            } @else {
+              <p>Ningún secreto coincide con el filtro actual.</p>
+            }
+          </div>
+        } @else {
+          <ul class="secret-list">
+            @for (item of visibleSecrets(); track item.id) {
+              <li>
+                <button
+                  type="button"
+                  class="secret-item"
+                  [class.active]="selectedId() === item.id"
+                  (click)="selectSecret(item)"
+                >
+                  <span class="secret-title">{{ item.title }}</span>
+                  <span class="secret-meta muted">
+                    @if (item.favorite) {
+                      <span class="star" title="Favorito">★</span>
+                    }
+                    {{ typeLabel(item.type) }}
+                  </span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <!-- Panel 3: editor -->
+      <section class="panel editor-panel" [class.active]="mobilePanel() === 'editor'">
+        @if (selected() || creatingNew()) {
+          <app-secret-editor
+            [secret]="selected()"
+            [vaultId]="vaultId()"
+            (created)="onCreated($event)"
+            (deleted)="onDeleted()"
+            (cancelled)="onCancelled()"
+          />
+        } @else {
+          <div class="card placeholder-editor muted">
+            <p>Selecciona un secreto de la lista o crea uno nuevo.</p>
+            <button type="button" class="btn btn-primary" (click)="startNew()">+ Nuevo secreto</button>
+          </div>
+        }
+      </section>
+    </div>
+  }
+</div>
