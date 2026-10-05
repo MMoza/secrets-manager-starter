@@ -66,6 +66,13 @@ Un atacante obtiene la BD.
 
 Objetivo: impedir que pueda recuperar directamente los secretos.
 
+Qué ve exactamente (decisión de metadata, `DOMAIN.md` regla 9):
+
+- En claro: ids, tipo de secreto, estructura (vault/folder), timestamps, favorito, hash de credenciales de login.
+- Cifrado: títulos, nombres de carpeta, contenido de los secretos.
+
+La búsqueda no consulta la BD (es client-side), así que no se filtra información por ese canal.
+
 ### XSS
 
 Un atacante ejecuta JavaScript dentro de la aplicación.
@@ -101,13 +108,20 @@ Si el dispositivo está comprometido, el modelo zero-knowledge no puede garantiz
 
 ## 6. Recuperación
 
-Problema fundamental:
+### Decisión (2026-10-05)
 
-Si la Master Password es necesaria para descifrar el Vault y se pierde:
+Sin recuperación en MVP:
 
-> posiblemente no exista recuperación del contenido.
+- No existe reset de Master Password.
+- No se guarda key escrow (clave envuelta) en el servidor.
+- Si el usuario pierde la Master Password, el contenido cifrado es **irrecuperable**: consecuencia explícita y aceptada del modelo zero-knowledge.
+- La cuenta puede borrarse y recrearse desde cero.
 
-No implementar recuperación hasta decidir explícitamente el modelo.
+Problema fundamental, ya decidido:
+
+> si la Master Password es necesaria para descifrar el Vault y se pierde, no existe recuperación del contenido.
+
+Evolución futura posible (fuera del MVP): recovery kit descargable — una clave de recuperación que envuelve la Encryption Key y que solo el usuario guarda.
 
 ## 7. Auditoría
 

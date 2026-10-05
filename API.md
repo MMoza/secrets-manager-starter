@@ -30,17 +30,23 @@ Cierra la sesión.
 
 ## Vault
 
-### GET /api/vault
+### GET /api/vaults
 
-Obtiene el Vault actual.
+Lista los Vaults del usuario (regla 8: múltiples Vaults personales).
 
-### POST /api/vault/unlock
+### GET /api/vaults/{id}
 
-Inicializa/desbloquea el Vault según el modelo criptográfico definitivo.
+Obtiene un Vault.
 
-### POST /api/vault/lock
+### POST /api/vaults/{id}/unlock
+
+Inicializa/desbloquea el Vault según el modelo criptográfico definitivo (ADR-003 / ADR-005).
+
+### POST /api/vaults/{id}/lock
 
 Bloquea el Vault localmente.
+
+Nota: no hay endpoint de búsqueda — la búsqueda es client-side (regla 10).
 
 ## Secrets
 
@@ -48,18 +54,18 @@ Bloquea el Vault localmente.
 
 Lista secretos.
 
-Importante: definir qué información puede devolver el backend sin descifrar contenido.
+Devuelve solo metadata estructural en claro (regla 9): id, tipo, timestamps, pertenencia, favorito, título cifrado, payload cifrado. Nunca contenido en claro.
 
 ### POST /api/secrets
 
-Crea un secreto cifrado.
+Crea un secreto cifrado. El título viaja cifrado (regla 9).
 
 Ejemplo conceptual:
 
 ```json
 {
   "type": "password",
-  "title": "Example",
+  "encryptedTitle": "...",
   "encryptedPayload": "...",
   "nonce": "...",
   "version": 1
@@ -90,7 +96,7 @@ Crea una carpeta.
 
 ### PUT /api/folders/{id}
 
-Renombra una carpeta.
+Renombra una carpeta (el nuevo nombre viaja cifrado — regla 9).
 
 ### DELETE /api/folders/{id}
 

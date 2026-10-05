@@ -2,7 +2,7 @@
 
 ## Diseño
 
-- [ ] Resolver preguntas abiertas de DOMAIN.md
+- [x] Resolver preguntas abiertas de DOMAIN.md
 - [ ] Completar threat model
 - [ ] Decidir autenticación
 - [ ] Decidir criptografía

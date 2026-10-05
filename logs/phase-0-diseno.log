@@ -36,3 +36,35 @@ Plantilla fija para cada entrada:
 ### Siguiente paso
 
 - Continuar Phase 0 según `TODO.md`: threat model, autenticación (ADR-002) y criptografía (ADR-003 a ADR-005).
+
+---
+
+## 2026-10-05 — Preguntas abiertas de DOMAIN.md resueltas
+
+### Qué hice
+
+- Resolví las 6 preguntas de `DOMAIN.md` §8 con decisiones explícitas:
+  1. Múltiples Vaults personales por usuario.
+  2. Sin Vaults compartidos en MVP.
+  3. Metadata mínima en claro (ids, tipo, timestamps, estructura, favorito); títulos y nombres de carpeta cifrados.
+  4. Búsqueda solo en cliente tras desbloquear.
+  5. Sin recuperación de cuenta en MVP.
+  6. Pérdida de Master Password = pérdida total del contenido (aceptada).
+- Añadí las reglas de negocio 8-10 en `DOMAIN.md`.
+- `SECURITY.md`: sección «Compromiso de base de datos» con el detalle exacto de qué ve un atacante; sección «Recuperación» con la decisión.
+- `API.md`: endpoints de Vault en plural (multi-vault), ejemplo con `encryptedTitle`, búsqueda sin endpoint server-side.
+- `TODO.md`: marcada la tarea de preguntas abiertas.
+
+### Qué aprendí
+
+- Las 6 preguntas estaban acopladas: decidir el modelo de metadata (3) forzó la decisión de búsqueda (4), y ambas se sostienen sobre el zero-knowledge (5 y 6).
+- El modelo «sin recuperación» es el más coherente con zero-knowledge: cualquier reset por email implica guardar material criptográfico en el servidor.
+- Con títulos cifrados, cualquier feature de búsqueda/orden server-side queda descartada de raíz — decisión con consecuencias de producto, no solo de seguridad.
+
+### Bloqueos
+
+- Ninguno.
+
+### Siguiente paso
+
+- Phase 0 restante: threat model completo, ADR-002 (autenticación) y ADR-003 a ADR-005 (criptografía).

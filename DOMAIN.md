@@ -92,6 +92,9 @@ Debe tener:
 5. El sistema debe poder evolucionar el formato criptográfico mediante versiones.
 6. El borrado de un Secret debe ser una operación explícita.
 7. Las operaciones sensibles deben poder auditarse sin registrar el contenido secreto.
+8. Un usuario puede tener múltiples Vaults personales.
+9. El título de un Secret y el nombre de un Folder se almacenan cifrados. En claro solo permanece metadata estructural: ids, tipo, timestamps, pertenencia (vault/folder) y favorito.
+10. La búsqueda se realiza en el cliente sobre el contenido descifrado en memoria. No existe búsqueda server-side.
 
 ## 6. Casos de uso
 
@@ -118,7 +121,7 @@ Debe tener:
 - Delete Secret
 - List Secrets
 - Move Secret
-- Search Secrets
+- Search Secrets (en cliente tras desbloquear — regla 10)
 
 ### Folders
 
@@ -147,11 +150,15 @@ No implementar inicialmente:
 - Sincronización offline avanzada
 - Recuperación de Vault mediante terceros
 
-## 8. Preguntas abiertas
+## 8. Preguntas resueltas
 
-- ¿Un usuario puede tener varios Vaults?
-- ¿Habrá Vault personal y Vaults compartidos?
-- ¿Qué metadatos pueden permanecer en claro?
-- ¿Necesitamos búsqueda sobre campos cifrados?
-- ¿Cómo funcionará la recuperación de cuenta?
-- ¿Qué ocurre si el usuario pierde la Master Password?
+Resueltas el 2026-10-05 (entrada en `logs/phase-0-diseno.log`):
+
+1. **¿Un usuario puede tener varios Vaults?** → Sí. Vaults personales ilimitados (personal, trabajo, proyecto…). Regla 8.
+2. **¿Habrá Vault personal y Vaults compartidos?** → Solo personales en MVP. La compartición exige intercambio de claves entre usuarios y queda fuera (§7).
+3. **¿Qué metadatos pueden permanecer en claro?** → Solo los estructurales: ids, tipo, timestamps, pertenencia y favorito. Títulos y nombres de carpeta cifrados. Regla 9.
+4. **¿Necesitamos búsqueda sobre campos cifrados?** → No. Búsqueda en cliente tras desbloquear. Regla 10.
+5. **¿Cómo funcionará la recuperación de cuenta?** → Sin recuperación en MVP: no hay reset de Master Password ni escrow en el servidor. Detalle en `SECURITY.md` §6.
+6. **¿Qué ocurre si el usuario pierde la Master Password?** → Pérdida total del contenido: es la consecuencia explícita del modelo zero-knowledge. La cuenta puede borrarse y recrearse.
+
+No quedan preguntas abiertas en este documento.
