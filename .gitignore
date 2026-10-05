@@ -1,0 +1,26 @@
+# Symfony
+/vendor/
+/var/
+/.env
+.env.local
+.env.*.local
+
+# Angular
+/node_modules/
+/dist/
+/.angular/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+
+# Secrets
+*.pem
+*.key
+*.crt
+.env.*
+!.env.example

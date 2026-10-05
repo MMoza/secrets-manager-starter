@@ -1,0 +1,125 @@
+# Implementation Plan
+
+## Phase 0 — Diseño
+
+- [ ] Definir dominio
+- [ ] Definir modelo de amenazas
+- [ ] Decidir modelo de autenticación
+- [ ] Decidir modelo criptográfico
+- [ ] Definir API inicial
+- [ ] Definir arquitectura Angular
+
+## Phase 1 — Symfony Foundation
+
+Objetivos de aprendizaje:
+
+- [ ] Crear proyecto Symfony
+- [ ] Entender estructura
+- [ ] Routing
+- [ ] Controllers
+- [ ] Dependency Injection
+- [ ] Services
+- [ ] Configuration
+- [ ] Environment variables
+- [ ] Symfony Profiler
+- [ ] Console
+
+Resultado:
+
+API mínima funcionando.
+
+## Phase 2 — Persistence
+
+- [ ] Doctrine
+- [ ] Entities
+- [ ] Repositories
+- [ ] Migrations
+- [ ] Associations
+- [ ] Transactions
+- [ ] Unit of Work
+
+Resultado:
+
+Persistencia de usuarios, Vaults y metadata.
+
+## Phase 3 — Authentication
+
+- [ ] Registration
+- [ ] Login
+- [ ] Logout
+- [ ] Session management
+- [ ] Password hashing
+- [ ] Authorization
+- [ ] Rate limiting
+
+## Phase 4 — Angular Foundation
+
+- [ ] Crear proyecto
+- [ ] Components
+- [ ] Routing
+- [ ] Services
+- [ ] Dependency Injection
+- [ ] HttpClient
+- [ ] Forms
+- [ ] Signals
+- [ ] Guards
+- [ ] Interceptors
+
+Resultado:
+
+Login + dashboard.
+
+## Phase 5 — Vault
+
+- [ ] Secret entity
+- [ ] CRUD metadata
+- [ ] Folders
+- [ ] Search
+- [ ] UI responsive
+- [ ] Auto-lock
+
+## Phase 6 — Cryptography
+
+Antes de implementar:
+
+- [ ] Threat model revisado
+- [ ] Primitive choices documentadas
+- [ ] Key derivation definida
+- [ ] Encryption format versionado
+- [ ] Tests criptográficos
+- [ ] Documentar pérdida de Master Password
+
+Después:
+
+- [ ] Implementar encryption
+- [ ] Implementar decryption
+- [ ] Integrar Web Crypto API
+- [ ] Migración de versiones
+
+## Phase 7 — Advanced
+
+- [ ] Password generator
+- [ ] TOTP
+- [ ] Audit log
+- [ ] Import/export
+- [ ] Messenger
+- [ ] Notifications
+- [ ] CLI
+
+## Phase 8 — Quality
+
+- [ ] Unit tests
+- [ ] Integration tests
+- [ ] API tests
+- [ ] Angular tests
+- [ ] E2E
+- [ ] PHPStan
+- [ ] PHP-CS-Fixer
+- [ ] ESLint
+- [ ] CI
+- [ ] Docker
+- [ ] Security audit
+
+## Regla
+
+No avanzar una fase si no se entiende el concepto principal que se está practicando.
