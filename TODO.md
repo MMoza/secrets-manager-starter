@@ -15,7 +15,7 @@
 - [x] Symfony bootstrap
 - [ ] Domain skeleton
 - [ ] Application skeleton
-- [ ] Doctrine
+- [x] Doctrine
 - [ ] Authentication
 - [ ] Vault
 - [ ] Secrets

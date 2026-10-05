@@ -31,6 +31,27 @@ src/
     └── Http/
 ```
 
+### Decisión — ubicación de las entidades (2026-10-05, Fase 2)
+
+Las entidades de persistencia viven en `src/Entity/` con atributos ORM,
+siguiendo la estructura por defecto de la recipe de `doctrine/bundle`
+(`config/packages/doctrine.yaml` mapea `App\Entity` desde `src/Entity`):
+
+```text
+src/
+├── Entity/          User, Vault, Folder, Secret (+ TimestampableTrait)
+├── Repository/      repositorios Doctrine
+├── Enum/            SecretType (backed enum, D4)
+├── Doctrine/Types/  DateTimeMicroImmutableType (D5)
+└── ...
+```
+
+Se eligió la convención estándar de Symfony en lugar de `src/Domain/`
+puro: evita lucha contra Flex/Autowiring y mantiene el mapping en un
+solo sitio. La separación DDD completa (dominio sin Doctrine) queda
+pendiente del *Domain skeleton* de `TODO.md` — si se adopta, las
+entidades se moverían a `src/Domain/` con el mapping re configurado.
+
 ### Domain
 
 No depende de Symfony ni Doctrine.

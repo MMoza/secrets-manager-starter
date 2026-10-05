@@ -1,0 +1,47 @@
+# Development Log — Phase 2: Persistence
+
+Un archivo por fase de `PLAN.md`. Las fases completadas se cierran y no se tocan.
+
+Plantilla fija para cada entrada:
+
+- **Qué hice**
+- **Qué aprendí**
+- **Bloqueos**
+- **Siguiente paso**
+
+---
+
+## 2026-10-05 — Doctrine, agregado completo y migraciones
+
+### Qué hice
+
+- Instalé con recipes: `doctrine/orm`, `doctrine/doctrine-migrations-bundle`, `symfony/uid` (prod) y `symfony/maker-bundle` (dev). `DATABASE_URL` apunta a nuestro MySQL 8.4 (ADR-001) y la recipe generó `config/packages/doctrine.yaml` + `doctrine_migrations.yaml`.
+- BD de test `secrets_manager_test`: el usuario `secrets` no tiene privilegio `CREATE DATABASE`, así que se creó como root por docker y se le concedieron permisos sobre esa BD (el suffix `_test` lo añade la config `dbname_suffix` de la recipe en `when@test`).
+- Entidades de `MODEL.md` §1 en `src/Entity/`: `User` (verifier + params KDF de ambas rutas + `wrappedVaultKey`), `Vault`, `Folder`, `Secret` + `TimestampableTrait` (con `#[PrePersist]`/`#[PreUpdate]`) + `src/Enum/SecretType` (D4: VARCHAR(32) + backed enum) + 4 repositorios (`ServiceEntityRepository`).
+- Asociaciones: `ManyToOne`/`OneToMany` con FKs `user_id`, `vault_id`, `folder_id` — `ON DELETE CASCADE` en cadena y `SET NULL` en `folder_id` (D3), tal y como pide el modelo.
+- Migración `Version20261005193638` generada con `doctrine:migrations:diff`, con el `DATETIME(6)` de D5 aplicado a mano en el SQL; verificada con `migrations:execute --down` + `migrate` (ida y vuelta) y `doctrine:schema:validate` en verde. `migrations:diff` posterior → `No changes detected` (esquema y mapping sincronizados).
+- **Tipo custom `App\Doctrine\Types\DateTimeMicroImmutableType`** (decisión del usuario sobre D5): formatea/parsea `'Y-m-d H:i:s.u'` para que los microsegundos viajen ida y vuelta; registrado en `doctrine.yaml` bajo `types`.
+- Tests (`tests/Entity/PersistenceTest.php`, `KernelTestCase`): **5 tests, 27 assertions OK** — round-trip completo del agregado, `updatedAt` avanza sin pisar `createdAt`, borrado de carpeta → `SET NULL` (D3), borrado de cuenta → cascada total (D3), y rollback de transacción explícita.
+- Reparaciones de las recipes: `doctrine-bundle` añadió un servicio **postgres** a `docker-compose.yml` (servicio `database` duplicado, rompía ADR-001 y `docker compose config`) → retirado; `compose.override.yaml` (solo contenía el puerto 5432 de postgres) → eliminado.
+- Docs: `PLAN.md` Phase 2 7/7, `TODO.md` Doctrine, `MODEL.md` D5/D6 con notas de implementación, `ARCHITECTURE.md` con la decisión de ubicar entidades en `src/Entity/`.
+
+### Qué aprendí
+
+- **`#[HasLifecycleCallbacks]` es obligatorio en la clase**: sin él, Doctrine ignora los `#[PrePersist]`/`#[PreUpdate]` del trait → primer test falló con `Column 'created_at' cannot be null`. Los atributos de propiedades/métodos de un trait sí se leen desde la clase que lo usa, pero los lifecycle callbacks hay que habilitarlos por entidad.
+- **DBAL 4 no soporta µs en datetime**: `AbstractPlatform::getDateTimeFormatString()` devuelve `'Y-m-d H:i:s'` (escribe y lee sin fraccionales) y el DDL de MySQL ignora `precision` (por eso la primera migración salió con `DATETIME` plano aunque el mapping decía `precision: 6`). Solución: tipo custom para la conversión + `DATETIME(6)` a mano en el SQL de migración.
+- **Por qué el tipo custom NO debe declarar `DATETIME(6)` en su DDL**: la introspección de BD usa `information_schema.DATA_TYPE` — solo el tipo base `datetime`, sin parámetros — así que el comparador ve `DATETIME(6)` (mapping) vs `DATETIME` (BD) y genera migraciones no-op para siempre. El mapeo inverso global (`mapping_types: datetime: custom`) tampoco sirve: reescribe también `doctrine_migration_versions.executed_at` (datetime plano) y el storage check de `doctrine/migrations` compara declaraciones → error no convergente de `sync-metadata-storage`. Conclusión: ambos lados del comparador deben decir `DATETIME` plano; la precisión vive solo en el SQL de migraciones.
+- **MySQL reordena las claves de los objetos JSON** (su formato binario ordena por longitud de clave): los envelopes vuelven con los valores intactos pero en otro orden (`ct, iv, alg` en vez de `v, alg, iv, ct`) → en tests se usa `assertEquals`, no `assertSame`. Sin efecto semántico: ADR-005 no depende del orden.
+- **Transactions y Unit of Work en la práctica**: `flush()` calcula y ejecuta el changeset dentro de su propia transacción — con una transacción ya abierta en la conexión, DBAL anida niveles (el commit de `flush` solo decrementa), así que un `rollBack()` exterior deshace el INSERT aunque `flush()` haya "terminado bien" (test demostrado). Ojo: `EntityManager::wrapInTransaction()` **cierra el EM** si el closure lanza excepción; el patrón manual `beginTransaction`/`rollBack` lo deja operativo.
+- **`clear()` = vaciar la Unit of Work**: los objetos en memoria quedan detached; volver a `find()` obliga a ir a BD — así se prueban round-trips reales y no la caché de identidad.
+- **Diff = 0 no es error**: `doctrine:migrations:diff` sale con código 1 y muestra la ayuda cuando no hay cambios (`No changesDetected`); `schema:validate` es el check rápido.
+- **`doctrine:migrations:down` no existe en la v4 del bundle**: para revertir, `doctrine:migrations:execute '<Version>' --down`.
+- **Revisar siempre lo que escriben las recipes** tras un `composer require`: `docker-compose.yml`, `.env`, `symfony.lock`, `bundles.php`, `phpunit.dist.xml` (los `deprecationTrigger` de Doctrine) quedan modificados y hay que commitear solo lo que tiene sentido (aquí: el bloque postgres sobrante se retiró).
+- `make:entity` es interactivo por defecto: para un modelo conocido como este, escribir las entidades a mano con el editor es más rápido y reproducible (AGENTS: si el maker necesita input interactivo, se escribe a mano).
+
+### Bloqueos
+
+- Ninguno. La pregunta sobre ubicación de entidades quedó sin respuesta por interrupción; se avanzó con la opción recomendada (`src/Entity/`) y la decisión quedó registrada en `ARCHITECTURE.md` §2 — reversible antes de que exista más código.
+
+### Siguiente paso
+
+- Phase 3 — Authentication: registro y login en dos pasos (ADR-002), verificador con Argon2id nativo en PHP, sesión de Symfony con rotación, CSRF y rate limiting (`PLAN.md` Phase 3).

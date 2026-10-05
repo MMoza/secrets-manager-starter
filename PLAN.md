@@ -30,17 +30,18 @@ API mínima funcionando. ✅ `GET /api/health` + tests verdes.
 
 ## Phase 2 — Persistence
 
-- [ ] Doctrine
-- [ ] Entities
-- [ ] Repositories
-- [ ] Migrations
-- [ ] Associations
-- [ ] Transactions
-- [ ] Unit of Work
+- [x] Doctrine
+- [x] Entities
+- [x] Repositories
+- [x] Migrations
+- [x] Associations
+- [x] Transactions
+- [x] Unit of Work
 
 Resultado:
 
-Persistencia de usuarios, Vaults y metadata.
+Persistencia de usuarios, Vaults y metadata. ✅ Agregado completo con
+`doctrine:schema:validate` en verde y **5 tests, 27 assertions OK**.
 
 ## Phase 3 — Authentication
 

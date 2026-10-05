@@ -115,7 +115,7 @@ La búsqueda no usa índices de texto: es client-side (regla 10).
 - **D2 — UUIDs en cliente:** `vault`, `folder` y `secret` usan UUID v4 generado por el cliente porque el AAD de ADR-005 los necesita antes de cifrar. El servidor valida formato y pertenencia.
 - **D3 — Borrado seguro de carpeta:** `SET NULL` en `folder_id`; el borrado de contenido siempre explícito (regla 6).
 - **D4 — `type` como VARCHAR, no ENUM de MySQL:** la validación vive en un backed enum de PHP; los `ENUM` de MySQL son incómodos de alterar en migraciones (riesgo apuntado en ADR-001).
-- **D5 — `DATETIME(6)`, no `TIMESTAMP`:** sin el límite de 2038, precisión de microsegundos.
-- **D6 — Envelopes en columnas JSON:** aprovecha el tipo `JSON` de MySQL 8 (sin `JSONB`, suficiente aquí — ADR-001).
+- **D5 — `DATETIME(6)`, no `TIMESTAMP`:** sin el límite de 2038, precisión de microsegundos. *Implementación (2026-10-05): DBAL 4 formatea datetime con `'Y-m-d H:i:s'` (sin µs) y su DDL ignora la precisión, así que usamos el tipo custom `datetime_micro_immutable` (lectura/escritura con µs) y el `(6)` se aplica a mano en el SQL de las migraciones — declararlo en el tipo hace bucle infinito en `schema:validate`/`diff` porque la introspección solo ve el tipo base `datetime`.*
+- **D6 — Envelopes en columnas JSON:** aprovecha el tipo `JSON` de MySQL 8 (sin `JSONB`, suficiente aquí — ADR-001). *Nota: MySQL reordena las claves de los objetos JSON en su formato binario — los valores vuelven intactos pero no en el mismo orden; los envelopes se comparan por igualdad de contenido, no de orden.*
 - **D7 — CHAR(36) para UUIDs:** legibilidad por encima de rendimiento en MVP; optimización posible a `BINARY(16)` sin romper nada (sería una migración interna).
 - **D8 — utf8mb4:** collation por defecto de MySQL 8 — emojis y cualquier Unicode en metadata en claro.
