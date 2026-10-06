@@ -1,0 +1,30 @@
+# UX & Information Architecture — mln-vaults
+
+## 2026-10-06 — Arquitectura de navegación /app: shell, rutas y contexto de vault
+
+### Qué hice
+
+- Antes de implementar escribí `UX.md` en la raíz con el documento «UX & Information Architecture» completo (verbatim, ~30 apartados) como fuente de verdad: `291d95c docs(ux): arquitectura de navegacion en UX.md y ADR-017`, junto con el ADR-017 en `DECISIONS.md` (Application Shell, mapa de rutas completo, enmienda de ADR-013 — los tres paneles pasan a lista + detalle con rutas propias).
+- Pregunté antes de tocar código las 6 decisiones de diseño y cerré con el usuario: alcance §28 completo con lo que existe hoy, `UX.md` verbatim + ADR-017, detalle de secreto con pantalla propia y editor en ruta hermana, etiquetas de navegación en español, Tags omitidos hasta que existan y drawer en móvil sin bottom-nav (landing, `/docs` y registro fuera de alcance).
+- `d56102f feat(nav): mapa de rutas /app con shell, herramientas y cuenta`: mapa nuevo en `app.routes.ts` con `authGuard` en todo `/app` y redirects legacy (`/dashboard` → `/app`, `/audit` → `/app/tools/audit`, `''`/`**` → `/app`); sidebar agrupado Resumen · Vaults · Herramientas · Cuenta (sin lista de vaults ni ítems ficticios §29.6) con el icono `settings` extraído de `icon-nodes.json`; páginas nuevas Overview (UX §4), lista de vaults (§5), backups mudado a `/app/tools/backups` (§15), generador standalone (§13), Seguridad (§16) y Ajustes (§17); `Dashboard` eliminado (git detectó los renames); `VaultState.loadStats()` que cuenta desde metadata sin descifrar; etiquetas de eventos movidas a `shared/audit-events.ts` para que Overview no tire del chunk de Auditoría.
+- `aeeb205 feat(vault): contexto de vault con lista, detalle y carpetas`: `VaultLayout` como padre de `/app/vaults/:vaultId` con unlock, nombre + recuento y pestañas Secretos · Carpetas (UX §6); `secrets-list` con buscador, filtro de carpeta y favoritos enlazando al detalle (§7); `secret-detail` en ruta propia con campos por tipo enmascarados, copiar/mostrar, metadata y Editar/Eliminar con confirmación (§8); `secret-form` que envuelve crear y editar y navega tras crear, guardar, cancelar o borrar; `folders` con recuentos, alta, renombrado en línea y borrado con confirmación (§9); `VaultPage` eliminado y el deep link `/vault/:vaultId` redirige conservando el id.
+- Cierre documental: Phase 7.6 insertada en `PLAN.md` sin renumerar (la Phase 8 sigue siendo Quality), este log, y rutas actualizadas en `DESIGN-SYSTEM.md` (§19.6 `/app/security`, `/app/tools/audit`; tabla de variantes y §25.4 ahora apuntan al resumen).
+- Verificación tras cada commit, solo con los ficheros tocados: `npx prettier --write` → `npm test` → `npx ng build`. Puerta final en verde: **frontend 153 tests (32 ficheros) OK** y build sin ningún warning.
+
+### Qué aprendí
+
+- **`redirectTo` sí admite parámetros posicionales**: en lugar de memorizarlo leí el fuente de `@angular/router` (`findPosParam`/`createSegments` en `_router-chunk.mjs`): los `:x` del destino se resuelven contra los `posParams` de la ruta de origen. Así `/vault/:vaultId` → `app/vaults/:vaultId` conserva el deep link; el plan alternativo (perder el id) no hizo falta.
+- **`(ngSubmit)` sin `FormGroupDirective` o `NgForm` nunca dispara**: el form de carpetas heredado del `vault-page` estaba roto en silencio — sin directiva, Angular escucha el evento DOM `ngSubmit`, que un submit nativo no emite (y el botón `submit` recargaría la página). Lo cazó el spec nuevo; la solución fue pasar el form al patrón reactivo del resto de la app (`FormGroup` + `[formGroup]`), que es además el único patrón que se usa en el repo.
+- **La app es zoneless (sin zone.js)**: no hay polyfill de zone en `angular.json` ni en `package.json`, así que los efectos no corren con un simple `detectChanges`. En los specs hace falta `TestBed.flushEffects()` + `await fixture.whenStable()` + `detectChanges`, y tras escribir señales fuera de un evento hay que redibujar a mano.
+- **TEXT CONDENSING rompe las assertions sobre `textContent`**: `{{ total }} {{ etiqueta }}` en líneas distintas deja saltos de línea entre medias y `toContain('1 carpeta')` falla. Regla aplicada en adelante: una sola interpolación o un `computed` con el label completo (`countLabel` con plural en layout y carpetas).
+- **`git` reconoce renames con ≥74% de similitud** (`dashboard.spec.ts` → `backups.spec.ts`, `dashboard.html` → `vaults-list.html`): `git status` los enseña como renames y se añaden con un `git add` normal; el historial conserva la continuidad.
+- **El presupuesto de estilos de componente castiga a los que se van**: al eliminar `vault-page.css` (4.35 kB sobre el aviso de 4 kB de `anyComponentStyle`) el `ng build` pasó a salir limpio, sin warnings.
+
+### Bloqueos
+
+- **Navegador de escritorio no conectado a la sesión** (sigue desde Phase 4/7.5): bloquea el recorrido GUI manual (login → `/app` → vault → crear secreto → detalle → carpetas → auto-lock → bloqueo), la revisión visual de la navegación nueva (tema claro, breakpoints, foco, drawer) y la comprobación de CSRF sobre una mutación real por HTTP.
+- **Logos de marca pendientes del usuario** (favicon y wordmark gráfico): el wordmark tipográfico `mln-` + `vaults` está, falta el escudo hexagonal.
+
+### Siguiente paso
+
+- Recorrido GUI completo con el navegador conectado sobre la nueva arquitectura y ajustes que salgan de ahí; después los logos de marca y Phase 8 — Quality (tests de integración/E2E, PHPStan, linters, CI).

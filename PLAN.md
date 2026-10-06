@@ -153,6 +153,29 @@ Resultado:
 
 `DESIGN-SYSTEM.md` en la raíz y el frontend entero reskinado: cero literales de color fuera de `styles.css` (todo `var(--…)` o utilidades), iconos Lucide en lugar de glifos, naranja reservado a CTAs/activos/foco y estados semánticos en verde/rojo. **8 commits** (`a78fbf4`…`ba54ec8`) y puerta de fase en verde: `ng build` (producción, presupuestos OK) y **frontend 113 tests (21 ficheros) OK**.
 
+## Phase 7.6 — UX & Information Architecture
+
+*(Entrada insertada sin renumerar: la Phase 8 sigue siendo Quality, como la anuncian los logs anteriores. Fuente de verdad en `UX.md` (raíz) y registro de la decisión en `DECISIONS.md → ADR-017`.)*
+
+Antes de implementar:
+
+- [x] `UX.md` en la raíz con el documento «UX & Information Architecture» completo (verbatim): si la estructura cambia, se actualiza primero ahí
+- [x] ADR-017 en `DECISIONS.md`: Application Shell, separación global vs. contextual, mapa de rutas `/app` completo y enmienda de ADR-013 (los tres paneles pasan a lista + detalle con rutas propias)
+- [x] Decisiones preguntadas al usuario antes de tocar código: alcance §28 completo con las features existentes, `UX.md` verbatim + ADR-017, detalle de secreto con pantalla propia y editor en ruta hermana, etiquetas de navegación en español, Tags omitidos hasta que existan, drawer en móvil sin bottom-nav (landing, `/docs` y registro fuera de alcance)
+
+Después:
+
+- [x] Mapa de rutas: `/app`, `/app/vaults`, `/app/vaults/:vaultId/{secrets,secrets/new,secrets/:secretId,secrets/:secretId/edit,folders}`, `/app/tools/{password-generator,audit,backups}`, `/app/security`, `/app/settings`, todos con `authGuard`; redirects legacy `/dashboard` → `/app`, `/vault/:vaultId` → `/app/vaults/:vaultId` (conservando el id), `/audit` → `/app/tools/audit`, `''`/`**` → `/app`
+- [x] Application Shell: la marca del header lleva a `/app` y el sidebar se agrupa en Resumen · Vaults · Herramientas · Cuenta, sin lista de vaults en el menú ni ítems ficticios (§29.6)
+- [x] Páginas nuevas: Overview `/app` (§4), lista de vaults `/app/vaults` con recuentos (§5), backups en `/app/tools/backups` (§15), generador standalone (§13), Seguridad (§16) y Ajustes (§17)
+- [x] Contexto de vault (§6-§9): `VaultLayout` con unlock, nombre + recuento y pestañas Secretos · Carpetas; lista con buscador, filtro de carpeta y favoritos; detalle en ruta propia (campos por tipo enmascarados, copiar/mostrar, editar y eliminar con confirmación); formulario crear/editar en rutas hermanas; carpetas con recuentos y CRUD; `VaultPage` eliminado
+- [x] `VaultState.loadStats()` cuenta desde metadata sin descifrar; etiquetas de eventos compartidas en `shared/audit-events.ts` y icono `settings` añadido al mapa de Lucide
+- [ ] Verificación visual con navegador conectado
+
+Resultado:
+
+**3 commits temáticos** (`291d95c` docs(ux), `d56102f` feat(nav), `aeeb205` feat(vault)) y cierre documental en este `docs(ux)`; puerta en verde: **frontend 153 tests (32 ficheros) OK** y `ng build` sin warnings (el aviso de presupuesto de `vault-page.css` desapareció con la eliminación del componente).
+
 ## Phase 8 — Quality
 
 - [ ] Unit tests

@@ -515,7 +515,7 @@ ID, timestamp, secreto oculto) el campo usa **monospace**:
 | **Interactive** | `cursor: pointer`; hover → `--color-surface-elevated` + `--color-border-strong`; focus-visible ring; 120ms | items navegables |
 | **Security** | borde izquierdo 2px `--color-success` o accent sutil `--color-brand-subtle` de fondo | bloques de estado de seguridad |
 | **Secret** | ver §20 | items de secretos |
-| **Stats** | valor grande (`--text-h2` mono, `tabular-nums`), label `--text-small` muted, delta con color semántico | dashboard |
+| **Stats** | valor grande (`--text-h2` mono, `tabular-nums`), label `--text-small` muted, delta con color semántico | resumen |
 
 Reglas: sin sombra en reposo; jerarquía por `bg` + borde; padding constante
 dentro de una misma grilla; gap de grilla ∈ `--space-4`…`--space-6`.
@@ -739,7 +739,7 @@ estados verdes sutiles, iconos de llave, metadata técnica**. Sin clichés
 - "Sesión activa · hace 3 min" (timestamp mono, `tabular-nums`).
 - Aviso de expiración: `Alert` de warning persistente con acción "Seguir aquí".
 
-### 19.6 Panels de seguridad (`/security`, `/audit`)
+### 19.6 Panels de seguridad (`/app/security`, `/app/tools/audit`)
 
 Superficie `--color-surface`, bordes de tabla, metadata en mono; estados con
 badge semántico; nunca dramatizar (sin rojos por doquier: rojo = peligro real).
@@ -925,7 +925,7 @@ en estética hacker/cyberpunk.
 - Prohibidas animaciones constantes (salvo spinner/shimmer de carga).
 - Todo respeta `prefers-reduced-motion`.
 
-### 25.4 Layout del dashboard (ejemplo de aplicación de tokens)
+### 25.4 Layout del resumen (ejemplo de aplicación de tokens)
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
