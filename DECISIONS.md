@@ -335,6 +335,39 @@ Con el contrato (`openapi.yaml`) cerrado en Phase 0 y el slice criptográfico de
 - Auto-lock sin persistencia cumple FRONTEND.md (nada sensible en localStorage); el coste UX de los 15 minutos es una decisión explícita.
 - Elegir formulario fijo por tipo significa que añadir campos nuevos en el futuro es una evolución aditiva del JSON de cada tipo, no un cambio de contrato.
 
+## ADR-014 — Endurecimiento del formato de envelope y política de versiones
+
+### Estado
+
+Accepted (2026-10-06)
+
+### Contexto
+
+Phase 6, tras las enmiendas de ADR-011 y ADR-012: la ruta de cifrado vive en Phase 5 y esta fase queda en «versionado y migración de envelopes, endurecimiento del formato y tests criptográficos». Dos hechos abren el hueco:
+
+- `decryptEnvelope` no mira `v` ni `alg`: un envelope con versión desconocida o algoritmo distinto se intenta igual con AES-256-GCM, y un `iv`/`ct` de longitud imposible solo produce el error genérico de Web Crypto.
+- La migración perezosa de ADR-005 («los items se re-cifran en cliente cuando se descifran con versión antigua») está decidida pero sin procedimiento, y el servidor valida `IdenticalTo(1)`: evolucionar el formato exige un paso coordinado con el cliente.
+
+Solo existe el formato v1 — no hay nada que migrar hoy. Se decide con el usuario entre construir el mecanismo con una versión sintética, o guard más procedimiento escrito.
+
+### Decisión
+
+1. **Guard de versiones en el descifrado.** `decryptEnvelope` hace dispatch sobre `v`: `1` → camino actual; cualquier otro → `CryptoError` con mensaje accionable (versión no soportada, actualiza la aplicación), nunca un intento de descifrado con una versión que no se entiende. La ruta de cifrado escribe siempre `v: 1` (constante `ENVELOPE_VERSION`).
+2. **Validación de forma antes de invocar Web Crypto**, en este orden: versión → `alg === 'A256GCM'` → `iv` que decodifica a exactamente 12 bytes → `ct` con al menos los 16 bytes del tag GCM. Cada violación tiene su propio `CryptoError` (no el genérico), y un base64 inválido también sale como `CryptoError`: la UI nunca ve una excepción suelta.
+3. **Procedimiento de evolución a vN (migración perezosa)** — se documenta ahora y se ejecutará cuando exista un vN real, sin código especulativo mientras:
+   1. *Cliente:* registrar el handler de descifrado de vN−1, seguir leyendo lo viejo, re-cifrar con la versión vigente y persistirlo con el `PATCH` del recurso — al descubrir el item, no en un lote (ADR-005, DOMAIN regla 5).
+   2. *Servidor primero:* relajar `#[Assert\IdenticalTo(1)]` de `Envelope` (y el `const` de `openapi.yaml`) a la lista explícita de versiones soportadas — un servidor que acepta v1+vN sigue siendo compatible con el cliente ya desplegado. Después se despliega el cliente que emite vN. En ese orden el rollback es seguro.
+   3. Un envelope con versión fuera de la lista sigue siendo 422 en el servidor: la lista es explícita, nunca «lo intento y ya veremos».
+4. **Tests criptográficos como puerta de la fase:** forma del envelope, versión y algoritmo desconocidos, unicidad del IV, round-trip con Unicode/emoji y payload largo, y un **KAT externo** — un vector conocido AES-256-GCM de fuente externa (NIST/W3C) descifrado con Web Crypto, tercera referencia independiente además de los vectores PHP ↔ JS (ADR-011, regla 4) y los de Argon2id.
+5. **Lo que no se hace:** ni versión sintética ni hook de migración sin vN real; el servidor no valida longitudes decodificadas de `iv`/`ct` — el contrato las describe pero no las constriñe, y quien las garantiza antes de descifrar es el cliente con el punto 2. Los KDF params ya viajan por usuario en `prelogin`, así que derivar con otros parámetros futuros no toca este formato.
+
+### Consecuencias
+
+- Un envelope corrupto o de otra versión falla con un mensaje que dice qué pasa, en vez de un intento silencioso con la primitiva equivocada.
+- El «cómo se evoluciona el formato» queda escrito antes de que exista un v2, y el orden servidor → cliente evita romper a los clientes ya desplegados.
+- El KAT externo ancla la implementación de Web Crypto y nuestra serialización contra un tercero que no somos nosotros: si un día cambia la plataforma o el formato, falla un test, no la lectura de un vault real.
+- `CryptoError` diferenciados por causa dejan a la UI en condiciones de distinguir «datos alterados» de «actualiza la aplicación» si algún día quiere hacerlo.
+
 ## Decisiones iniciales pendientes
 
 - ADR-006 — Sesiones / cookies / tokens (resuelto en ADR-002, punto 5)
