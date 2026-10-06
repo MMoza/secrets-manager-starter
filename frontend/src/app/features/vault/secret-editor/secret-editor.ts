@@ -7,9 +7,21 @@ import {
   generatePassword,
 } from '../../../core/generator/generate-password';
 import { errorMessage } from '../../../core/http/error-message';
-import { generateTotp, parseTotpValue, serializeTotp, totpRemaining, verifyTotp } from '../../../core/totp/totp';
+import {
+  generateTotp,
+  parseTotpValue,
+  serializeTotp,
+  totpRemaining,
+  verifyTotp,
+} from '../../../core/totp/totp';
 import { VaultState } from '../../../core/vault/vault-state';
-import type { SecretDraft, SecretPayload, SecretType, SecretView } from '../../../shared/models/vault.models';
+import type {
+  SecretDraft,
+  SecretPayload,
+  SecretType,
+  SecretView,
+} from '../../../shared/models/vault.models';
+import { Icon } from '../../../shared/ui/icon';
 import { SECRET_TYPES } from '../../../shared/vault-types';
 
 /**
@@ -24,7 +36,7 @@ import { SECRET_TYPES } from '../../../shared/vault-types';
  */
 @Component({
   selector: 'app-secret-editor',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, Icon],
   templateUrl: './secret-editor.html',
   styleUrl: './secret-editor.css',
 })

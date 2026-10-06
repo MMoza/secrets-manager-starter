@@ -23,7 +23,9 @@ describe('SecretEditor', () => {
 
   beforeEach(() => {
     vault = {
-      folders: signal<FolderView[]>([{ id: '33333333-4444-4555-8666-777777777777', vaultId: VAULT_ID, name: 'Trabajo' }]),
+      folders: signal<FolderView[]>([
+        { id: '33333333-4444-4555-8666-777777777777', vaultId: VAULT_ID, name: 'Trabajo' },
+      ]),
       createSecret: vi.fn().mockResolvedValue('nuevo-id'),
       updateSecret: vi.fn().mockResolvedValue(undefined),
       deleteSecret: vi.fn().mockResolvedValue(undefined),
@@ -275,8 +277,13 @@ describe('SecretEditor', () => {
     return fixture;
   }
 
-  function setInput(fixture: ComponentFixture<SecretEditor>, selector: string, value: string): void {
-    const element: HTMLInputElement | HTMLTextAreaElement = fixture.nativeElement.querySelector(selector);
+  function setInput(
+    fixture: ComponentFixture<SecretEditor>,
+    selector: string,
+    value: string,
+  ): void {
+    const element: HTMLInputElement | HTMLTextAreaElement =
+      fixture.nativeElement.querySelector(selector);
     element.value = value;
     element.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
@@ -296,7 +303,9 @@ describe('SecretEditor', () => {
   }
 
   function click(fixture: ComponentFixture<SecretEditor>, selector: string): void {
-    fixture.nativeElement.querySelector(selector).dispatchEvent(new Event('click', { bubbles: true }));
+    fixture.nativeElement
+      .querySelector(selector)
+      .dispatchEvent(new Event('click', { bubbles: true }));
     fixture.detectChanges();
   }
 
@@ -308,7 +317,9 @@ describe('SecretEditor', () => {
   }
 
   function errorText(fixture: ComponentFixture<SecretEditor>): string {
-    return [...fixture.nativeElement.querySelectorAll('.field-error')].map((node) => node.textContent).join(' ');
+    return [...fixture.nativeElement.querySelectorAll('.field-error')]
+      .map((node) => node.textContent)
+      .join(' ');
   }
 
   /** Espera a que el HMAC (Web Crypto) llegue y devuelve el código mostrado. */

@@ -2,30 +2,53 @@
   @if (vault.status() === 'locked') {
     <app-unlock />
   } @else if (loading()) {
-    <p class="muted">Abriendo el vault…</p>
+    <p class="hint flex items-center gap-2" role="status">
+      <app-icon name="loader-circle" [size]="16" class="spin" />
+      Abriendo el vault…
+    </p>
   } @else {
     <header class="vault-head">
-      <a routerLink="/dashboard" class="back">← Tus vaults</a>
+      <a routerLink="/dashboard" class="back">
+        <app-icon name="arrow-left" [size]="14" />
+        Tus vaults
+      </a>
       <div class="vault-title">
-        <h1>{{ vault.activeVault()?.name ?? 'Vault' }}</h1>
-        <span class="muted count">{{ vault.secrets().length }} secretos</span>
+        <h1 class="page-title">{{ vault.activeVault()?.name ?? 'Vault' }}</h1>
+        <span class="count">{{ vault.secrets().length }} secretos</span>
       </div>
       @if (error(); as message) {
-        <p class="form-error" role="alert">
+        <p class="form-error mt-3" role="alert">
           {{ message }}
-          <button type="button" class="btn btn-quiet retry" (click)="retry()">Reintentar</button>
+          <button type="button" class="btn btn-quiet btn-sm retry" (click)="retry()">
+            Reintentar
+          </button>
         </p>
       }
     </header>
 
     <nav class="panel-tabs" aria-label="Paneles del vault">
-      <button type="button" [class.active]="mobilePanel() === 'folders'" (click)="mobilePanel.set('folders')">
+      <button
+        type="button"
+        class="btn btn-sm"
+        [class.btn-primary]="mobilePanel() === 'folders'"
+        (click)="mobilePanel.set('folders')"
+      >
         Carpetas
       </button>
-      <button type="button" [class.active]="mobilePanel() === 'list'" (click)="mobilePanel.set('list')">
+      <button
+        type="button"
+        class="btn btn-sm"
+        [class.btn-primary]="mobilePanel() === 'list'"
+        (click)="mobilePanel.set('list')"
+      >
         Secretos
       </button>
-      <button type="button" [class.active]="mobilePanel() === 'editor'" (click)="mobilePanel.set('editor')">
+      <button
+        type="button"
+        class="btn btn-sm"
+        [class.btn-primary]="mobilePanel() === 'editor'"
+        (click)="mobilePanel.set('editor')"
+      >
         Editor
       </button>
     </nav>
@@ -71,8 +94,24 @@
                   <span class="count">{{ folderCounts().get(folder.id) ?? 0 }}</span>
                 </button>
                 <span class="folder-actions">
-                  <button type="button" class="icon-btn" title="Renombrar" (click)="startRename(folder)">✎</button>
-                  <button type="button" class="icon-btn" title="Eliminar" (click)="deleteFolder(folder)">✕</button>
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    title="Renombrar"
+                    aria-label="Renombrar carpeta"
+                    (click)="startRename(folder)"
+                  >
+                    <app-icon name="pencil" [size]="14" />
+                  </button>
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    title="Eliminar"
+                    aria-label="Eliminar carpeta"
+                    (click)="deleteFolder(folder)"
+                  >
+                    <app-icon name="trash" [size]="14" />
+                  </button>
                 </span>
               }
             </li>
@@ -85,10 +124,13 @@
             type="text"
             placeholder="Nueva carpeta"
             maxlength="100"
+            aria-label="Nueva carpeta"
             [value]="newFolderName()"
             (input)="newFolderName.set(newFolder.value)"
           />
-          <button type="submit" class="btn" [disabled]="!newFolderName().trim()">Añadir</button>
+          <button type="submit" class="btn btn-sm" [disabled]="!newFolderName().trim()">
+            Añadir
+          </button>
         </form>
       </aside>
 
@@ -100,25 +142,32 @@
             class="search"
             type="search"
             placeholder="Buscar en este vault…"
+            aria-label="Buscar en este vault"
             [value]="search()"
             (input)="search.set(searchInput.value)"
           />
           <button
             type="button"
-            class="btn"
-            [class.selected]="favoritesOnly()"
+            class="btn btn-sm"
+            [class.btn-primary]="favoritesOnly()"
             (click)="toggleFavorites()"
             title="Solo favoritos"
+            [attr.aria-pressed]="favoritesOnly()"
           >
-            ★ Favoritos
+            <app-icon name="star" [size]="14" />
+            Favoritos
           </button>
-          <button type="button" class="btn btn-primary" (click)="startNew()">+ Nuevo</button>
+          <button type="button" class="btn btn-primary btn-sm" (click)="startNew()">
+            <app-icon name="plus" [size]="14" />
+            Nuevo
+          </button>
         </div>
 
         @if (visibleSecrets().length === 0) {
-          <div class="empty muted">
+          <div class="empty">
+            <app-icon [name]="vault.secrets().length === 0 ? 'key-round' : 'search'" [size]="24" />
             @if (vault.secrets().length === 0) {
-              <p>Aún no hay secretos en este vault. Crea el primero con «+ Nuevo».</p>
+              <p>Aún no hay secretos en este vault. Crea el primero con «Nuevo».</p>
             } @else {
               <p>Ningún secreto coincide con el filtro actual.</p>
             }
@@ -133,13 +182,18 @@
                   [class.active]="selectedId() === item.id"
                   (click)="selectSecret(item)"
                 >
-                  <span class="secret-title">{{ item.title }}</span>
-                  <span class="secret-meta muted">
-                    @if (item.favorite) {
-                      <span class="star" title="Favorito">★</span>
-                    }
-                    {{ typeLabel(item.type) }}
+                  <span class="secret-main">
+                    <span class="secret-title">{{ item.title }}</span>
+                    <span class="secret-meta">
+                      @if (item.favorite) {
+                        <span class="star" title="Favorito">
+                          <app-icon name="star" [size]="12" />
+                        </span>
+                      }
+                      {{ typeLabel(item.type) }}
+                    </span>
                   </span>
+                  <app-icon name="chevron-right" [size]="14" class="secret-chevron" />
                 </button>
               </li>
             }
@@ -158,9 +212,13 @@
             (cancelled)="onCancelled()"
           />
         } @else {
-          <div class="card placeholder-editor muted">
+          <div class="placeholder-editor">
+            <app-icon name="lock-keyhole" [size]="24" />
             <p>Selecciona un secreto de la lista o crea uno nuevo.</p>
-            <button type="button" class="btn btn-primary" (click)="startNew()">+ Nuevo secreto</button>
+            <button type="button" class="btn btn-primary" (click)="startNew()">
+              <app-icon name="plus" [size]="16" />
+              Nuevo secreto
+            </button>
           </div>
         }
       </section>

@@ -5,6 +5,7 @@ import { map } from 'rxjs';
 import { errorMessage } from '../../../core/http/error-message';
 import { VaultState } from '../../../core/vault/vault-state';
 import type { FolderView, SecretView } from '../../../shared/models/vault.models';
+import { Icon } from '../../../shared/ui/icon';
 import { secretTypeLabel } from '../../../shared/vault-types';
 import { Unlock } from '../../auth/unlock/unlock';
 import { SecretEditor } from '../secret-editor/secret-editor';
@@ -17,7 +18,7 @@ import { SecretEditor } from '../secret-editor/secret-editor';
  */
 @Component({
   selector: 'app-vault-page',
-  imports: [RouterLink, Unlock, SecretEditor],
+  imports: [RouterLink, Unlock, SecretEditor, Icon],
   templateUrl: './vault-page.html',
   styleUrl: './vault-page.css',
 })
@@ -26,9 +27,12 @@ export class VaultPage {
   private readonly route = inject(ActivatedRoute);
 
   /** Id de la ruta como señal: cambia al navegar entre vaults. */
-  protected readonly vaultId = toSignal(this.route.paramMap.pipe(map((params) => params.get('id') ?? '')), {
-    initialValue: this.route.snapshot.paramMap.get('id') ?? '',
-  });
+  protected readonly vaultId = toSignal(
+    this.route.paramMap.pipe(map((params) => params.get('id') ?? '')),
+    {
+      initialValue: this.route.snapshot.paramMap.get('id') ?? '',
+    },
+  );
 
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
