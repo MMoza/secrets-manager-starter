@@ -1,5 +1,11 @@
-import { Component, effect, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  DEFAULT_GENERATOR_OPTIONS,
+  MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
+  generatePassword,
+} from '../../../core/generator/generate-password';
 import { errorMessage } from '../../../core/http/error-message';
 import { VaultState } from '../../../core/vault/vault-state';
 import type { SecretDraft, SecretPayload, SecretType, SecretView } from '../../../shared/models/vault.models';
@@ -9,7 +15,9 @@ import { SECRET_TYPES } from '../../../shared/vault-types';
  * Editor de secretos con formulario fijo por tipo (ADR-013): sin campos
  * libres. El JSON de payload se arma al guardar y viaja cifrado con
  * AES-256-GCM; el servidor solo ve el envelope. El botón de eliminar
- * pide confirmación explícita (DOMAIN regla 6).
+ * pide confirmación explícita (DOMAIN regla 6). El generador de
+ * contraseñas (ADR-015) vive dentro del campo de contraseña: todo local,
+ * con crypto.getRandomValues.
  */
 @Component({
   selector: 'app-secret-editor',
@@ -36,6 +44,24 @@ export class SecretEditor {
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly passwordRequired = signal(false);
+
+  // Generador (ADR-015): opciones en memoria con los defaults del ADR —
+  // longitud 20, todas las clases, ambiguos incluidos
+  protected readonly genLength = signal(DEFAULT_GENERATOR_OPTIONS.length);
+  protected readonly genLower = signal(DEFAULT_GENERATOR_OPTIONS.lower);
+  protected readonly genUpper = signal(DEFAULT_GENERATOR_OPTIONS.upper);
+  protected readonly genDigits = signal(DEFAULT_GENERATOR_OPTIONS.digits);
+  protected readonly genSymbols = signal(DEFAULT_GENERATOR_OPTIONS.symbols);
+  protected readonly genExclude = signal(DEFAULT_GENERATOR_OPTIONS.excludeAmbiguous);
+  protected readonly copied = signal(false);
+
+  /** «Generar» solo con alguna clase activa y longitud dentro del rango. */
+  protected readonly generatorReady = computed(
+    () =>
+      (this.genLower() || this.genUpper() || this.genDigits() || this.genSymbols()) &&
+      this.genLength() >= MIN_PASSWORD_LENGTH &&
+      this.genLength() <= MAX_PASSWORD_LENGTH,
+  );
 
   protected readonly form = new FormGroup({
     title: new FormControl('', {
@@ -75,6 +101,38 @@ export class SecretEditor {
   protected onTypeChange(event: Event): void {
     this.type.set((event.target as HTMLSelectElement).value as SecretType);
     this.passwordRequired.set(false);
+  }
+
+  protected onGeneratorLength(event: Event): void {
+    const value = Number((event.target as HTMLInputElement).value);
+    if (Number.isFinite(value)) {
+      this.genLength.set(value);
+    }
+  }
+
+  /** Rellena el campo de contraseña con una contraseña nueva, local. */
+  protected onGenerate(): void {
+    this.form.controls.password.setValue(
+      generatePassword({
+        length: this.genLength(),
+        lower: this.genLower(),
+        upper: this.genUpper(),
+        digits: this.genDigits(),
+        symbols: this.genSymbols(),
+        excludeAmbiguous: this.genExclude(),
+      }),
+    );
+    this.copied.set(false);
+  }
+
+  protected async onCopy(): Promise<void> {
+    const value = this.form.controls.password.value;
+    if (!value || !navigator.clipboard) {
+      return;
+    }
+
+    await navigator.clipboard.writeText(value);
+    this.copied.set(true);
   }
 
   protected async save(): Promise<void> {
