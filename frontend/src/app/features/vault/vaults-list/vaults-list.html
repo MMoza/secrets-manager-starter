@@ -65,7 +65,7 @@
         @for (item of vault.vaults(); track item.id) {
           <li>
             <a
-              [routerLink]="['/vault', item.id]"
+              [routerLink]="['/app/vaults', item.id]"
               class="card flex items-center gap-3 p-4 transition-colors duration-150 hover:border-line-strong hover:bg-surface-elevated"
             >
               <span

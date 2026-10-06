@@ -72,6 +72,13 @@ describe('Overview', () => {
       fixture.nativeElement.querySelector('a[href="/app/tools/password-generator"]'),
     ).not.toBeNull();
     expect(fixture.nativeElement.querySelector('a[href="/app/vaults"]')).not.toBeNull();
+    // Con un solo vault, las acciones rápidas apuntan directo a él
+    expect(
+      fixture.nativeElement.querySelector(`a[href="/app/vaults/${VAULT_ID}/secrets/new"]`),
+    ).not.toBeNull();
+    expect(
+      fixture.nativeElement.querySelector(`a[href="/app/vaults/${VAULT_ID}/folders"]`),
+    ).not.toBeNull();
     expect(vault.loadStats).toHaveBeenCalled();
   });
 

@@ -1,0 +1,84 @@
+<section class="folders-page">
+  <div class="flex items-center justify-between gap-3">
+    <h2 class="text-base font-semibold text-ink">Carpetas</h2>
+    <span class="font-mono text-xs text-ink-muted">{{ countLabel() }}</span>
+  </div>
+  <p class="hint mt-1.5">
+    Las carpetas organizan los secretos de este vault: los que no tienen carpeta viven en la raíz.
+  </p>
+
+  <form class="new-folder mt-4" [formGroup]="form" (ngSubmit)="createFolder()" novalidate>
+    <input
+      type="text"
+      placeholder="Nueva carpeta"
+      maxlength="100"
+      aria-label="Nueva carpeta"
+      formControlName="name"
+    />
+    <button
+      type="submit"
+      class="btn btn-primary btn-sm"
+      [disabled]="!form.controls.name.value.trim()"
+    >
+      <app-icon name="plus" [size]="14" />
+      Añadir
+    </button>
+  </form>
+
+  @if (error(); as message) {
+    <p class="form-error mt-3" role="alert">{{ message }}</p>
+  }
+
+  @if (vault.folders().length === 0) {
+    <div class="empty">
+      <app-icon name="folder" [size]="24" />
+      <p>Aún no hay carpetas en este vault. Crea la primera con el formulario de arriba.</p>
+    </div>
+  } @else {
+    <ul class="folder-list mt-4">
+      @for (folder of vault.folders(); track folder.id) {
+        <li class="folder-row">
+          @if (renamingId() === folder.id) {
+            <input
+              #renameInput
+              class="rename-input"
+              type="text"
+              maxlength="100"
+              aria-label="Nombre de la carpeta"
+              [value]="renameValue()"
+              (input)="renameValue.set(renameInput.value)"
+              (keyup.enter)="confirmRename(folder)"
+              (keyup.escape)="cancelRename()"
+              (blur)="confirmRename(folder)"
+            />
+          } @else {
+            <span class="folder-item">
+              <span class="folder-name">{{ folder.name }}</span>
+              <span class="count">{{ folderCounts().get(folder.id) ?? 0 }}</span>
+            </span>
+            <span class="folder-actions">
+              <button
+                type="button"
+                class="icon-btn"
+                title="Renombrar"
+                aria-label="Renombrar carpeta"
+                (click)="startRename(folder)"
+              >
+                <app-icon name="pencil" [size]="14" />
+              </button>
+              <button
+                type="button"
+                class="icon-btn"
+                title="Eliminar"
+                aria-label="Eliminar carpeta"
+                (click)="deleteFolder(folder)"
+              >
+                <app-icon name="trash" [size]="14" />
+              </button>
+            </span>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>

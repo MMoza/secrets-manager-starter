@@ -1,0 +1,50 @@
+<div class="vault-context">
+  @if (vault.status() === 'locked') {
+    <app-unlock />
+  } @else if (loading()) {
+    <p class="hint flex items-center gap-2" role="status">
+      <app-icon name="loader-circle" [size]="16" class="spin" />
+      Abriendo el vault…
+    </p>
+  } @else {
+    <header class="vault-head">
+      <a routerLink="/app/vaults" class="back">
+        <app-icon name="arrow-left" [size]="14" />
+        Tus vaults
+      </a>
+      <div class="vault-title">
+        <h1 class="page-title">{{ vault.activeVault()?.name ?? 'Vault' }}</h1>
+        <span class="count">{{ countLabel() }}</span>
+      </div>
+      @if (error(); as message) {
+        <p class="form-error mt-3" role="alert">
+          {{ message }}
+          <button type="button" class="btn btn-quiet btn-sm retry" (click)="retry()">
+            Reintentar
+          </button>
+        </p>
+      }
+    </header>
+
+    <nav class="vault-tabs" aria-label="Secciones del vault">
+      <a
+        class="btn btn-sm"
+        routerLinkActive="btn-primary"
+        [routerLink]="['/app/vaults', vaultId(), 'secrets']"
+      >
+        <app-icon name="key-round" [size]="14" />
+        Secretos
+      </a>
+      <a
+        class="btn btn-sm"
+        routerLinkActive="btn-primary"
+        [routerLink]="['/app/vaults', vaultId(), 'folders']"
+      >
+        <app-icon name="folder" [size]="14" />
+        Carpetas
+      </a>
+    </nav>
+
+    <router-outlet />
+  }
+</div>

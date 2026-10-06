@@ -57,7 +57,7 @@ describe('VaultsList', () => {
     expect(text).toContain('2 secretos');
     expect(text).toContain('1 carpeta');
     expect(text).toMatch(/Actualizado \d{2}\/\d{2}\/\d{4}/);
-    expect(fixture.nativeElement.querySelector(`a[href="/vault/${VAULT_ID}"]`)).not.toBeNull();
+    expect(fixture.nativeElement.querySelector(`a[href="/app/vaults/${VAULT_ID}"]`)).not.toBeNull();
     // Los recuentos salen de metadata, no de datos descifrados
     expect(vault.loadStats).toHaveBeenCalled();
   });

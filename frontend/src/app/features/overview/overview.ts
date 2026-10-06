@@ -54,14 +54,17 @@ export class Overview {
   });
 
   /**
-   * Con un solo vault se va directo a él; con varios, a la lista para
-   * que la persona elija dónde crear el recurso. En el mapa final
-   * (UX §7/§9) cada acción apunta a su ruta dentro del vault.
+   * Con un solo vault se va directo a su pantalla de creación; con
+   * varios, a la lista para que la persona elija dónde crearlo
+   * (UX §4, acciones rápidas).
    */
-  protected readonly contextTarget = computed(() => {
+  protected readonly newSecretTarget = computed(() => this.singleVaultTarget('secrets', 'new'));
+  protected readonly newFolderTarget = computed(() => this.singleVaultTarget('folders'));
+
+  private singleVaultTarget(...tail: string[]): (string | number)[] {
     const vaults = this.vault.vaults();
-    return vaults.length === 1 ? ['/vault', vaults[0].id] : ['/app/vaults'];
-  });
+    return vaults.length === 1 ? ['/app/vaults', vaults[0].id, ...tail] : ['/app/vaults'];
+  }
 
   constructor() {
     void this.loadRecent();

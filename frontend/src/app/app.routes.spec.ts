@@ -42,10 +42,10 @@ describe('app.routes', () => {
     expect(routes.find((item) => item.path === '**')?.redirectTo).toBe('app');
   });
 
-  it('el vault legacy sigue protegido tras el redirect de la raíz', () => {
-    const route = routes.find((item) => item.path === 'vault/:id');
+  it('el vault legacy redirige al contexto nuevo conservando el id', () => {
+    const route = routes.find((item) => item.path === 'vault/:vaultId');
 
-    expect(route?.canActivate).toEqual([authGuard]);
-    expect(typeof route?.loadComponent).toBe('function');
+    expect(route?.redirectTo).toBe('app/vaults/:vaultId');
+    expect(route?.canActivate).toBeUndefined();
   });
 });
