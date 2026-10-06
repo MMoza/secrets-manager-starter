@@ -1,0 +1,12 @@
+framework:
+    messenger:
+        # ADR-016: la cola de auditoría. El DSN por defecto (.env) es
+        # sync:// — el handler corre en línea, sin worker, y un fallo de
+        # la BD se ve en la propia request (fail-loud en dev/test). En
+        # producción (ADR-009) el DSN pasa a doctrine:// y hay que
+        # desplegar `messenger:setup-transports` y `messenger:consume audit`.
+        transports:
+            audit: '%env(MESSENGER_TRANSPORT_DSN)%'
+
+        routing:
+            App\Message\AuditLogMessage: audit

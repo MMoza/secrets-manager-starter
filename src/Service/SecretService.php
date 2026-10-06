@@ -7,11 +7,14 @@ use App\Dto\SecretResponse;
 use App\Dto\SecretUpdateRequest;
 use App\Entity\Folder;
 use App\Entity\Secret;
+use App\Entity\User;
 use App\Entity\Vault;
+use App\Enum\AuditEventType;
 use App\Repository\FolderRepository;
 use App\Repository\SecretRepository;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
@@ -20,7 +23,8 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
  * Casos de uso de secretos (openapi tag secrets). El servidor solo ve
  * envelopes y metadata estructural; validar un folderId significa
  * comprobar que cuelga del vault declarado (422), nunca inspeccionar el
- * contenido.
+ * contenido. Crear, modificar y borrar publica un evento de audit
+ * (ADR-016) con solo el id del recurso.
  */
 final class SecretService
 {
@@ -30,6 +34,8 @@ final class SecretService
         private readonly FolderRepository $folders,
         private readonly VaultService $vaults,
         private readonly AuthorizationCheckerInterface $authorization,
+        private readonly Audit $audit,
+        private readonly Security $security,
     ) {
     }
 
@@ -62,6 +68,8 @@ final class SecretService
             throw new UnprocessableEntityHttpException('Secret id already exists');
         }
 
+        $this->auditSecret(AuditEventType::SecretCreated, $secret);
+
         return SecretResponse::fromSecret($secret);
     }
 
@@ -90,6 +98,8 @@ final class SecretService
 
         $this->entityManager->flush();
 
+        $this->auditSecret(AuditEventType::SecretUpdated, $secret);
+
         return SecretResponse::fromSecret($secret);
     }
 
@@ -99,6 +109,26 @@ final class SecretService
 
         $this->entityManager->remove($secret);
         $this->entityManager->flush();
+
+        $this->auditSecret(AuditEventType::SecretDeleted, $secret);
+    }
+
+    /**
+     * Publica el evento con solo {resourceType, resourceId} — ni títulos
+     * ni payloads (SECURITY §7). Sin actor autenticado (un comando CLI)
+     * no hay a quién atribuirlo: se omite el evento en lugar de crear
+     * una fila anónima que nadie podría ver.
+     */
+    private function auditSecret(AuditEventType $event, Secret $secret): void
+    {
+        $user = $this->security->getUser();
+
+        if ($user instanceof User) {
+            $this->audit->record($event, $user, [
+                'resourceType' => 'secret',
+                'resourceId' => $secret->getId(),
+            ]);
+        }
     }
 
     private function requireOwnedSecret(string $secretId): Secret
