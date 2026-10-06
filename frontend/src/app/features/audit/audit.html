@@ -1,22 +1,41 @@
-<section class="audit">
-  <h1>Auditoría</h1>
-  <p class="muted">
-    Eventos sensibles de tu cuenta (SECURITY §7): accesos y cambios de
-    secretos. Solo metadata — nunca el contenido de los secretos. Los
-    intentos de login con un email que no existe quedan fuera de esta
-    lista.
-  </p>
+<section class="audit mx-auto w-full max-w-[60rem]">
+  <header class="mb-5">
+    <h1 class="page-title flex items-center gap-2.5">
+      <span
+        class="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-background-secondary text-accent"
+      >
+        <app-icon name="activity" [size]="16" />
+      </span>
+      Auditoría
+    </h1>
+    <p class="mt-1.5 text-sm leading-relaxed text-ink-secondary">
+      Eventos sensibles de tu cuenta (SECURITY §7): accesos y cambios de secretos. Solo metadata —
+      nunca el contenido de los secretos. Los intentos de login con un email que no existe quedan
+      fuera de esta lista.
+    </p>
+  </header>
 
   @if (loading()) {
-    <p class="muted" role="status">Cargando…</p>
+    <p class="hint flex items-center gap-2" role="status">
+      <app-icon name="loader-circle" [size]="16" class="spin" />
+      Cargando…
+    </p>
   }
   @if (error(); as message) {
     <p class="form-error" role="alert">{{ message }}</p>
   }
 
   @if (!error() && !loading() && items().length === 0) {
-    <div class="placeholder">
-      <p>Todavía no hay eventos que mostrar.</p>
+    <div
+      class="mt-6 flex flex-col items-center gap-2 rounded-xl border border-dashed border-line bg-surface px-6 py-10 text-center"
+    >
+      <span
+        class="mb-1 flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-background-secondary text-ink-muted"
+      >
+        <app-icon name="file-text" [size]="20" />
+      </span>
+      <p class="text-sm font-medium text-ink">Todavía no hay eventos que mostrar.</p>
+      <p class="text-sm text-ink-muted">Los accesos y los cambios de secretos aparecerán aquí.</p>
     </div>
   } @else if (items().length > 0) {
     <div class="table-wrap">
@@ -33,9 +52,17 @@
           @for (item of items(); track item.id) {
             <tr>
               <td class="audit-date">{{ item.createdAt | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
-              <td>{{ eventLabel(item.event) }}</td>
+              <td>
+                <span
+                  class="badge"
+                  [class.badge-success]="item.event === 'LoginSucceeded'"
+                  [class.badge-danger]="item.event === 'LoginFailed'"
+                >
+                  {{ eventLabel(item.event) }}
+                </span>
+              </td>
               <td class="audit-resource">{{ resourceLabel(item) }}</td>
-              <td>{{ item.ip ?? '—' }}</td>
+              <td class="audit-ip">{{ item.ip ?? '—' }}</td>
             </tr>
           }
         </tbody>
@@ -43,14 +70,28 @@
     </div>
 
     <nav class="pager" aria-label="Paginación de la auditoría">
-      <button id="audit-prev" type="button" class="btn" [disabled]="isFirst() || loading()" (click)="prev()">
+      <button
+        id="audit-prev"
+        type="button"
+        class="btn btn-sm"
+        [disabled]="isFirst() || loading()"
+        (click)="prev()"
+      >
+        <app-icon name="chevron-left" [size]="14" />
         Anterior
       </button>
-      <span class="muted">
+      <span class="hint font-mono">
         Página {{ page() }} de {{ totalPages() }} · {{ total() }} eventos
       </span>
-      <button id="audit-next" type="button" class="btn" [disabled]="isLast() || loading()" (click)="next()">
+      <button
+        id="audit-next"
+        type="button"
+        class="btn btn-sm"
+        [disabled]="isLast() || loading()"
+        (click)="next()"
+      >
         Siguiente
+        <app-icon name="chevron-right" [size]="14" />
       </button>
     </nav>
   }

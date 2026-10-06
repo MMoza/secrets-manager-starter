@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { AuditApi } from '../../core/audit/audit-api';
 import { errorMessage } from '../../core/http/error-message';
 import type { AuditEvent, AuditLogItem } from '../../shared/models/audit.models';
+import { Icon } from '../../shared/ui/icon';
 
 /** Eventos por página: el contrato admite hasta 100 (ADR-016). */
 const PAGE_SIZE = 20;
@@ -24,7 +25,7 @@ const EVENT_LABELS: Record<AuditEvent, string> = {
  */
 @Component({
   selector: 'app-audit',
-  imports: [DatePipe],
+  imports: [DatePipe, Icon],
   templateUrl: './audit.html',
   styleUrl: './audit.css',
 })

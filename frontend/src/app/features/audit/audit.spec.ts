@@ -1,5 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting, type TestRequest } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  type TestRequest,
+} from '@angular/common/http/testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { routes } from '../../app.routes';
 import { authGuard } from '../../core/guards/auth-guard';
@@ -39,8 +43,20 @@ describe('Audit', () => {
           ip: '127.0.0.1',
           createdAt: '2026-10-06T10:00:00+00:00',
         },
-        { id: 2, event: 'LoginFailed', context: null, ip: null, createdAt: '2026-10-06T09:00:00+00:00' },
-        { id: 1, event: 'LoginSucceeded', context: null, ip: '::1', createdAt: '2026-10-06T08:00:00+00:00' },
+        {
+          id: 2,
+          event: 'LoginFailed',
+          context: null,
+          ip: null,
+          createdAt: '2026-10-06T09:00:00+00:00',
+        },
+        {
+          id: 1,
+          event: 'LoginSucceeded',
+          context: null,
+          ip: '::1',
+          createdAt: '2026-10-06T08:00:00+00:00',
+        },
       ]),
     );
     await settle();
@@ -58,8 +74,12 @@ describe('Audit', () => {
     // IP y recurso nulos → «—» en sus celdas: 3 filas × 4 columnas
     expect(fixture.nativeElement.querySelectorAll('td')).toHaveLength(12);
 
-    expect((fixture.nativeElement.querySelector('#audit-prev') as HTMLButtonElement).disabled).toBe(true);
-    expect((fixture.nativeElement.querySelector('#audit-next') as HTMLButtonElement).disabled).toBe(false);
+    expect((fixture.nativeElement.querySelector('#audit-prev') as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect((fixture.nativeElement.querySelector('#audit-next') as HTMLButtonElement).disabled).toBe(
+      false,
+    );
   });
 
   it('pagina hacia delante y hacia atrás enviando page del contrato', async () => {

@@ -1,82 +1,65 @@
-.audit {
-  max-width: 60rem;
-  margin: 2rem auto;
-}
-
-.audit h1 {
-  margin-top: 0;
-  font-size: 1.375rem;
-}
-
-.placeholder {
-  margin-top: 1.5rem;
-  padding: 1.25rem;
-  border: 1px dashed var(--border);
-  border-radius: 8px;
-  color: var(--muted);
-  text-align: center;
-}
-
-.form-error {
-  color: var(--danger);
-  font-size: 0.875rem;
-  background: color-mix(in srgb, var(--danger) 8%, transparent);
-  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
-  border-radius: 6px;
-  padding: 0.5rem 0.75rem;
-  margin: 0.75rem 0;
-}
-
+/* Tabla (§13): mono para fechas e IDs, filas de baja densidad. */
 .table-wrap {
   overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  margin-top: 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
 }
 
 .audit table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9375rem;
+  font-size: var(--text-small);
 }
 
 .audit th,
 .audit td {
+  padding: var(--space-3) var(--space-4);
   text-align: left;
-  padding: 0.6rem 0.85rem;
-  border-bottom: 1px solid var(--border);
   white-space: nowrap;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .audit th {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  background: var(--background);
+  color: var(--color-text-muted);
+  background: var(--color-bg-secondary);
 }
 
 .audit tbody tr:last-child td {
   border-bottom: none;
 }
 
+.audit tbody tr:hover {
+  background: var(--hover-surface);
+}
+
 .audit-date {
+  font-family: var(--font-mono);
+  font-size: var(--text-code);
   font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
 }
 
 .audit-resource {
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-  font-size: 0.8125rem;
-  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-code);
+  color: var(--color-text-muted);
+}
+
+.audit-ip {
+  font-family: var(--font-mono);
+  font-size: var(--text-code);
+  color: var(--color-text-muted);
 }
 
 .pager {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  margin-top: 1rem;
-}
-
-.pager span {
-  font-size: 0.875rem;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
 }
