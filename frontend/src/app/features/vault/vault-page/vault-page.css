@@ -122,7 +122,7 @@
   font-weight: var(--weight-semibold);
   color: var(--color-text);
   background: var(--color-brand-subtle);
-  border-color: rgba(249, 115, 22, 0.4);
+  border-color: color-mix(in srgb, var(--color-brand) 40%, transparent);
 }
 
 .folder-name {
@@ -216,7 +216,7 @@
 
 .secret-item.active {
   background: var(--color-brand-subtle);
-  border-color: rgba(249, 115, 22, 0.4);
+  border-color: color-mix(in srgb, var(--color-brand) 40%, transparent);
 }
 
 .secret-main {

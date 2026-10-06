@@ -44,6 +44,7 @@
   --color-brand-subtle: rgba(249, 115, 22, 0.12);
   --color-brand-text: #f97316;
   --color-on-brand: #080b10;
+  --color-on-danger: #ffffff;
   --color-focus-ring: rgba(249, 115, 22, 0.55);
 
   /* Semánticos: solo para estados, nunca decoración */
@@ -386,7 +387,7 @@
   }
 
   .btn-danger {
-    color: #ffffff;
+    color: var(--color-on-danger);
     background: var(--color-danger);
     border-color: var(--color-danger);
   }
@@ -441,8 +442,8 @@
     padding: var(--space-2) var(--space-3);
     font-size: var(--text-small);
     color: var(--color-danger);
-    background: rgba(239, 68, 68, 0.1);
-    border: 1px solid rgba(239, 68, 68, 0.35);
+    background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-danger) 35%, transparent);
     border-radius: var(--radius-md);
   }
 
