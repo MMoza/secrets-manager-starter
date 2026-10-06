@@ -128,6 +128,31 @@ Resultado:
 
 Tres features 100% cliente (ADR-015) y el audit del servidor (ADR-016). Generador de contraseñas local en el editor (selección sin sesgo de módulo, las cuatro clases por defecto, exclusión de ambiguos opcional); TOTP RFC 6238 con base32 propio — KAT con los vectores del Appendix B del RFC 6238 y del RFC 4648, **descargados del RFC** — y campo opcional `totp` en el payload en forma mixta (base32 si todo es default, URI otpauth normalizada si hay parámetros no por defecto), Verify contra la ventana ±1 como feedback de UI y cuenta atrás de 1 s solo en el editor; backup JSON en claro con export desde el estado descifrado e import que crea recursos nuevos con ids del cliente — carpetas remapeadas, sin fusión, 10 MB de límite y progreso «n de m» — en una sección del dashboard; audit log con los 5 eventos de SECURITY §7 escritos vía Messenger (sync en dev/test, transporte doctrine listo para ADR-009), `GET /api/audit` paginado y página `/audit` enlazada en la cabecera. Puerta de fase: **backend 44 tests, 421 assertions OK; frontend 102 tests (Vitest, 18 ficheros) OK**, `lint:container`, `ng build` y `doctrine:schema:validate` en verde (dev y test).
 
+## Phase 7.5 — Design System
+
+*(Entrada insertada sin renumerar: la Phase 8 sigue siendo Quality, como la anuncian los logs anteriores. Especificación previa en `DESIGN-SYSTEM.md` y reskin de todo el frontend sobre ella.)*
+
+Antes de implementar:
+
+- [x] `DESIGN-SYSTEM.md` completo (identidad, tokens, componentes, dark/light, responsive, accesibilidad, lenguaje visual)
+- [x] Decisiones de implementación preguntadas al usuario: Tailwind v4 + tokens, dark por defecto con toggle, layout topbar + sidebar, fuentes vía `@fontsource`
+
+Después:
+
+- [x] Tokens CSS (primitivos + semánticos por `[data-theme]`) mapeados a utilidades con `@theme inline`
+- [x] Tipografías Inter / JetBrains Mono autocontenidas (sin CDNs)
+- [x] Layout: topbar 56px, sidebar 248px, drawer + scrim en móvil
+- [x] `<app-icon>` con la geometría de Lucide incrustada
+- [x] Toggle de tema claro/oscuro persistido
+- [x] Reskin de login, unlock, dashboard, vault, editor de secretos y auditoría
+- [x] Primitivas globales reutilizables: `btn`, `card`, `badge`, `field-error`, `form-error`, `hint`, `page-title`
+- [ ] Logos de marca (pendientes del usuario: favicon y wordmark gráfico)
+- [ ] Verificación visual con navegador conectado
+
+Resultado:
+
+`DESIGN-SYSTEM.md` en la raíz y el frontend entero reskinado: cero literales de color fuera de `styles.css` (todo `var(--…)` o utilidades), iconos Lucide en lugar de glifos, naranja reservado a CTAs/activos/foco y estados semánticos en verde/rojo. **8 commits** (`a78fbf4`…`ba54ec8`) y puerta de fase en verde: `ng build` (producción, presupuestos OK) y **frontend 113 tests (21 ficheros) OK**.
+
 ## Phase 8 — Quality
 
 - [ ] Unit tests

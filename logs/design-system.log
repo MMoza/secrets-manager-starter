@@ -1,0 +1,35 @@
+# Design System — mln-vaults
+
+## 2026-10-06 — Especificación del design system y reskin completo del frontend
+
+### Qué hice
+
+- Antes de tocar código escribí la especificación completa como `DESIGN-SYSTEM.md` en la raíz (identidad `mln-` + `vaults`, paleta orange/red, tipografía, espaciado, radio, sombras, iconografía Lucide, inventario de componentes, dark/light, breakpoints, motion, WCAG, lenguaje visual developer y los dos anexos de componentes y tokens): `a78fbf4 docs(design): design system completo de mln-vaults`.
+- Cerré con el usuario las 4 decisiones de implementación: **Tailwind CSS v4 + tokens**, **dark por defecto con toggle**, **layout topbar + sidebar** (drawer con scrim en móvil, sin bottom nav) y **fuentes vía paquetes `@fontsource`**.
+- `17d1050 feat(design): tokens de diseno y tailwind v4 en el frontend`: `postcss.config.json` con `@tailwindcss/postcss`, `styles.css` con tokens oscuro por defecto en `:root` y claro en `[data-theme='light']` **sin capa** (ganando al `@layer theme` de Tailwind), mapeo a utilidades con `@theme inline` (los nombres de utility son distintos a los de token: `bg-background` ← `--color-bg`, para no emitir variables circulares), base con Inter/JetBrains Mono, campos con focus ring naranja y primitivas compartidas (`.btn` con variantes, `.card`, `.badge`, `.field-error`, `.form-error`, `.hint`, `.page-title`, `.spin`), fuentes autocontenidas en `angular.json` y script de tema en `index.html` antes del primer pintado.
+- `a516f7c feat(design): layout con topbar, sidebar y tema claro/oscuro`: shell con topbar 56px (wordmark particionado `mln-`/`vaults`, toggle de tema, lock state §19.3, logout), sidebar 248px con Inicio · lista de vaults · Auditoría (ADR-016.5), drawer con scrim en móvil; componente `<app-icon>` que pinta la geometría de Lucide desde un mapa incrustado; servicio `Theme` persistido en `localStorage`; specs nuevos de sidebar, tema e icono y reescritura del spec de topbar.
+- `f459e8b feat(design): rediseño de login y unlock sobre el nuevo sistema`, `9012a63 feat(design): rediseño del dashboard con cards y seccion backup`, `a5a7de4 feat(design): rediseño del vault y del editor de secretos` y `c137da4 feat(design): rediseño de la pagina de auditoria`: las 6 pantallas pasan a tokens + utilidades con los hooks de los specs intactos (`#email`, `.form-error`, `#export-backup`/`#import-backup`, `#secret-*`, `.totp-code`/`.totp-countdown`, `#audit-prev`/`#audit-next`, `table`), iconos Lucide en todo (glifos unicode fuera), metadata técnica en monospace (`argon2id · aes-256-gcm`, timestamps, tipo de secreto), badge de evento con color semántico (login ok verde, fallido rojo) y empty/loading states del §17/§18. `login.css`, `unlock.css` y `dashboard.css` desaparecieron: ese layout vive en utilidades.
+- `ba54ec8 refactor(design): literales de color solo en los tokens`: los últimos `rgba()` de componentes pasan a `color-mix()` sobre variables (`.form-error`, estados activos del vault) y el texto sobre rojo gana su token `--color-on-danger`.
+- Cierre del rediseño en PLAN.md como **Phase 7.5** (insertada sin renumerar: la Phase 8 sigue siendo Quality, tal y como la anuncian los logs anteriores).
+- Verificación tras cada commit: `ng build` de producción (presupuestos OK) y la suite frontend completa en verde — **113 tests (21 ficheros) OK**; árbol limpio.
+
+### Qué aprendí
+
+- **Angular 22 solo trae la integración v3 de Tailwind de serie**: detecta `tailwind.config.*` y lo pasa como `tailwindcss({ config })` (API de PostCSS v3). Para **v4** hay que llevar `postcss.config.json` / `.postcssrc.json` — solo JSON, no JS — con `@tailwindcss/postcss`; con ese fichero presente PostCSS se aplica a **todas** las hojas (globales y de componentes), lo que además habilita `@apply` dentro de los estilos de componente.
+- **Las fuentes no pueden importarse desde `main.ts`**: esbuild entonces no tiene loader para `.woff2` y la compilación revienta. Por `angular.json → styles` sí: Angular copia los woff2 como assets y repite los `url()` correctamente.
+- **`@theme inline` con nombres idénticos a los tokens emitiría `--color-x: var(--color-x)`** (referencia circular) en el `@layer theme`; la solución limpia es nombrar distinto la capa de utility (`--color-background: var(--color-bg)`) y dejar los tokens sin capa — en la cascada, *unlayered* gana siempre sobre cualquier `@layer`, así el cambio de tema es fiable.
+- **`lucide-angular` no sirve con Angular 22** (peer `13.x – 21.x`). La alternativa que salió bien: `lucide-static` trae `icon-nodes.json` (`nombre → [etiqueta, atributos]`), se incrusta como mapa TS y `<app-icon>` lo pinta con `@switch` — sin `innerHTML`, sin sanitizer y sin fetch de assets; el icono es decorativo (`aria-hidden`) y el nombre accesible lo pone el botón.
+- **Lucide renombró iconos**: `unlock` → `lock-open`, `trash-2` → `trash`, `alert-triangle` → `triangle-alert`, `loader-2` → `loader-circle`, `more-horizontal` → `ellipsis`. Conviene comprobar el nombre contra `icon-nodes.json` antes de usarlo en un template: el error de TypeScript llega con la lista completa de nombres válidos en la salida.
+- **Los estilos de componente van en los JS de los chunks lazy**, no en `styles.css` — por eso `grep` sobre el CSS del `dist` no encuentra `.topbar`/`.nav-item`; hay que mirar en los `.js`. Y al reescribirlos hay que vigilar el presupuesto `anyComponentStyle` (4 kB aviso / 8 kB error en producción).
+- **`!p-4` es sintaxis de Tailwind v3**: en v4 el modificador `!` va al final (`p-4!`) o, si solo quieres que ganen a una clase de `@layer components`, no hace falta nada — las utilidades van en `@layer utilities`, la última capa.
+- **Un acento en el asunto de un commit** (`sección`) obligó a un `--amend` inmediato sobre el HEAD sin publicar: conviene releer el asunto antes de confirmar, el corrector ortográfico de la terminal no salva.
+- **Prettier con `parser: angular` reformatea los templates** (`app.html`, `icons.ts`…): si lo ejecutas *antes* de verificar, los `grep` que buscan el texto exacto fallan; lo normal es formatear y después compilar/testear.
+
+### Bloqueos
+
+- **Navegador de escritorio no conectado a la sesión**: no pude hacer la verificación visual del reskin (dark/light, responsive, drawer, foco). Sigue pendiente desde Phase 4 el recorrido GUI manual (login → unlock → crear secreto → buscar → auto-lock → bloqueo) y el CSRF sobre una mutación real por HTTP.
+- **Logos de marca pendientes del usuario** (favicon y wordmark gráfico): el wordmark tipográfico `mln-` + `vaults` está, falta el escudo hexagonal.
+
+### Siguiente paso
+
+- Revisión manual de la UI con el navegador conectado (tema claro, breakpoints, estados de foco, contraste) y ajustes que salgan de la revisión; después, los logos y Phase 8 — Quality.
