@@ -89,3 +89,51 @@
   display: block;
   margin-top: 1rem;
 }
+
+/* Backup (ADR-015.3) */
+.backup {
+  margin-top: 1.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.backup h2 {
+  font-size: 1.0625rem;
+  margin-bottom: 0.35rem;
+}
+
+.backup-warning {
+  font-size: 0.875rem;
+  color: var(--text);
+  background: color-mix(in srgb, var(--danger) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.backup .actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.backup input[type='file'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.backup .hint {
+  font-size: 0.875rem;
+  margin: 0.6rem 0 0;
+}
+
+.backup-ok {
+  color: var(--accent);
+}
+
+.backup-progress {
+  color: var(--muted);
+}

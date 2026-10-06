@@ -53,5 +53,50 @@
         }
       </ul>
     }
+
+    <section class="backup" aria-labelledby="backup-title">
+      <h2 id="backup-title">Backup</h2>
+      <p class="muted">
+        Exporta todos los vaults como JSON <strong>descifrado</strong> o
+        restaura un backup previo. Importar crea vaults, carpetas y
+        secretos nuevos: nunca fusiona ni sustituye los actuales.
+      </p>
+      <p class="backup-warning" role="note">
+        El archivo exportado contiene todos tus secretos en claro.
+        Guárdalo con cuidado y bórralo cuando hayas terminado de restaurarlo.
+      </p>
+
+      <div class="actions">
+        <button
+          id="export-backup"
+          type="button"
+          class="btn btn-primary"
+          [disabled]="backupBusy()"
+          (click)="exportBackup()"
+        >
+          Exportar JSON
+        </button>
+        <label class="btn" for="import-backup">
+          Importar JSON
+          <input
+            id="import-backup"
+            type="file"
+            accept=".json,application/json"
+            [disabled]="backupBusy()"
+            (change)="importBackup($event)"
+          />
+        </label>
+      </div>
+
+      @if (backupProgress(); as progress) {
+        <p class="hint backup-progress" role="status">Importando… {{ progress }}</p>
+      }
+      @if (backupNotice(); as notice) {
+        <p class="hint backup-ok" role="status">{{ notice }}</p>
+      }
+      @if (backupError(); as message) {
+        <p class="form-error" role="alert">{{ message }}</p>
+      }
+    </section>
   }
 </section>

@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { Envelope, SessionResponse } from '../../shared/models/auth.models';
 import type { CreateSecretRequest, Secret, Vault } from '../../shared/models/vault.models';
+import type { BackupFile } from '../backup/backup';
 import { Auth } from '../auth/auth';
 import { bytesToBase64 } from '../crypto/base64';
 import { CryptoError, VAULT_KEY_AAD, buildAad, decryptEnvelope, encryptEnvelope } from '../crypto/envelope';
@@ -192,6 +193,163 @@ describe('VaultState', () => {
     expect(state.folders()).toEqual([]);
     expect(state.secrets()).toHaveLength(1);
     expect(state.secrets()[0].folderId).toBeNull();
+  });
+
+  it('exportBackup devuelve todos los vaults descifrados en claro', async () => {
+    await unlockWithVault('Trabajo');
+    const folderId = '33333333-4444-4555-8666-777777777777';
+    const secretId = '22222222-3333-4444-8555-666666666666';
+    const folder = {
+      id: folderId,
+      vaultId: VAULT_ID,
+      encryptedName: await encryptEnvelope('Bancos', vaultKey, buildAad(folderId, 'folder_name', VAULT_ID)),
+      createdAt: STAMP,
+      updatedAt: STAMP,
+    };
+    const secret = secretFixture({
+      id: secretId,
+      vaultId: VAULT_ID,
+      folderId,
+      type: 'password',
+      favorite: true,
+      encryptedTitle: await encryptEnvelope('Banco', vaultKey, buildAad(secretId, 'title', VAULT_ID)),
+      encryptedPayload: await encryptEnvelope(
+        JSON.stringify({ username: 'ana', password: 's3cret', notes: '' }),
+        vaultKey,
+        buildAad(secretId, 'payload', VAULT_ID),
+      ),
+    });
+
+    const pending = state.exportBackup();
+    (await nextRequest(`/api/folders?vaultId=${VAULT_ID}`)).flush([folder]);
+    (await nextRequest(`/api/secrets?vaultId=${VAULT_ID}`)).flush([secret]);
+    const backup = await pending;
+
+    expect(backup.format).toBe('secrets-manager-backup');
+    expect(backup.v).toBe(1);
+    expect(backup.vaults).toEqual([
+      {
+        name: 'Trabajo',
+        folders: [{ id: folderId, name: 'Bancos' }],
+        secrets: [
+          {
+            type: 'password',
+            title: 'Banco',
+            favorite: true,
+            folderId,
+            payload: { username: 'ana', password: 's3cret', notes: '' },
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('exportBackup exige unlock: sin clave no toca la red', async () => {
+    await expect(state.exportBackup()).rejects.toBeInstanceOf(CryptoError);
+    http.expectNone((req) => req.url.includes('/api/folders') || req.url.includes('/api/secrets'));
+  });
+
+  it('importBackup crea recursos nuevos, remapea carpetas y progresa', async () => {
+    await unlockWithVault('Trabajo');
+
+    const backup: BackupFile = {
+      format: 'secrets-manager-backup',
+      v: 1,
+      exportedAt: STAMP,
+      vaults: [
+        {
+          name: 'Personal',
+          folders: [{ id: 'old-folder', name: 'Bancos' }],
+          secrets: [
+            {
+              type: 'password',
+              title: 'Banco',
+              favorite: true,
+              folderId: 'old-folder',
+              payload: { username: 'ana', password: 's3cret', notes: '' },
+            },
+            {
+              type: 'secure_note',
+              title: 'Código',
+              favorite: false,
+              // Referencia inexistente: el secreto cae a la raíz
+              folderId: 'carpeta-que-no-existe',
+              payload: { notes: '1234#' },
+            },
+          ],
+        },
+      ],
+    };
+    const progress: [number, number][] = [];
+
+    const pending = state.importBackup(backup, (done, total) => progress.push([done, total]));
+
+    // 1) Vault nuevo con id del cliente (no el original del backup)
+    const vaultReq = await nextRequest('/api/vaults');
+    const vaultBody = vaultReq.request.body as { id: string; encryptedName: Envelope };
+    expect(vaultBody.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(vaultBody.id).not.toBe(VAULT_ID);
+    const newVaultId = vaultBody.id;
+    const newVault: Vault = { id: newVaultId, encryptedName: vaultBody.encryptedName, createdAt: STAMP, updatedAt: STAMP };
+    vaultReq.flush(newVault);
+
+    // 2) Carpeta nueva: su id debe diferir del id original exportado
+    const folderReq = await nextRequest('/api/folders');
+    const folderBody = folderReq.request.body as { id: string; vaultId: string };
+    expect(folderBody.id).not.toBe('old-folder');
+    expect(folderBody.vaultId).toBe(newVaultId);
+    const newFolder = {
+      id: folderBody.id,
+      vaultId: newVaultId,
+      encryptedName: (folderReq.request.body as { encryptedName: Envelope }).encryptedName,
+      createdAt: STAMP,
+      updatedAt: STAMP,
+    };
+    folderReq.flush(newFolder);
+
+    // 3) Secreto 1: carpeteta remapeada al id nuevo y contenido intacto
+    const firstReq = await nextRequest('/api/secrets');
+    const firstBody = firstReq.request.body as CreateSecretRequest;
+    expect(firstBody.folderId).toBe(newFolder.id);
+    expect(
+      await decryptEnvelope(firstBody.encryptedTitle, vaultKey, buildAad(firstBody.id, 'title', newVaultId)),
+    ).toBe('Banco');
+    expect(
+      await decryptEnvelope(firstBody.encryptedPayload, vaultKey, buildAad(firstBody.id, 'payload', newVaultId)),
+    ).toBe(JSON.stringify({ username: 'ana', password: 's3cret', notes: '' }));
+    // El AAD del vault original ya no sirve (ADR-012/015: recursos nuevos)
+    await expect(
+      decryptEnvelope(firstBody.encryptedTitle, vaultKey, buildAad(firstBody.id, 'title', VAULT_ID)),
+    ).rejects.toBeInstanceOf(CryptoError);
+    firstReq.flush(secretFixture(firstBody));
+
+    // 4) Secreto 2: referencia colgante → raíz
+    const secondReq = await nextRequest('/api/secrets');
+    const secondBody = secondReq.request.body as CreateSecretRequest;
+    expect(secondBody.folderId).toBeNull();
+    expect(
+      await decryptEnvelope(secondBody.encryptedPayload, vaultKey, buildAad(secondBody.id, 'payload', newVaultId)),
+    ).toBe(JSON.stringify({ notes: '1234#' }));
+    secondReq.flush(secretFixture(secondBody));
+
+    // 5) Refresco final del listado (una sola vez, nada por recurso)
+    const listReq = await nextRequest('/api/vaults');
+    expect(listReq.request.method).toBe('GET');
+    listReq.flush([
+      { id: VAULT_ID, encryptedName: await encryptEnvelope('Trabajo', vaultKey, buildAad(VAULT_ID, 'vault_name', VAULT_ID)), createdAt: STAMP, updatedAt: STAMP },
+      newVault,
+    ]);
+
+    const counts = await pending;
+    expect(counts).toEqual({ vaults: 1, folders: 1, secrets: 2 });
+    // «n de m» sobre vault + carpetas + secretos
+    expect(progress).toEqual([
+      [1, 4],
+      [2, 4],
+      [3, 4],
+      [4, 4],
+    ]);
+    expect(state.vaults().map((vault) => vault.name)).toEqual(['Trabajo', 'Personal']);
   });
 
   /** Espera a que la operación emita la petición (van tras awaits de crypto). */

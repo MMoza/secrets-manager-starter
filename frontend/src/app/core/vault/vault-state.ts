@@ -12,6 +12,7 @@ import type {
   VaultView,
 } from '../../shared/models/vault.models';
 import { Auth } from '../auth/auth';
+import { buildBackup, type BackupFile, type BackupVault } from '../backup/backup';
 import { CryptoError, buildAad, decryptEnvelope, encryptEnvelope } from '../crypto/envelope';
 import { MasterKey } from '../crypto/master-key';
 import { unwrapVaultKey } from '../crypto/vault-key';
@@ -193,6 +194,121 @@ export class VaultState {
     if (folder) {
       await Promise.all([this.refreshFolders(folder.vaultId), this.refreshSecrets(folder.vaultId)]);
     }
+  }
+
+  /**
+   * Backup completo en claro (ADR-015.3): recorre todos los vaults,
+   * descifra carpetas y secretos con la Vault Key viva y devuelve la
+   * forma del archivo. Exige unlock: sin clave no hay nada que leer.
+   */
+  async exportBackup(): Promise<BackupFile> {
+    this.requireKey();
+
+    const vaults: BackupVault[] = [];
+    for (const vault of this.vaults()) {
+      const [folders, secrets] = await Promise.all([
+        firstValueFrom(this.api.listFolders(vault.id)),
+        firstValueFrom(this.api.listSecrets(vault.id)),
+      ]);
+
+      vaults.push({
+        name: vault.name,
+        folders: await Promise.all(folders.map(async (folder) => ({ id: folder.id, name: (await this.decryptFolder(folder)).name }))),
+        secrets: await Promise.all(
+          secrets.map(async (secret) => {
+            const view = await this.decryptSecret(secret);
+            return {
+              type: view.type,
+              title: view.title,
+              favorite: view.favorite,
+              folderId: view.folderId,
+              payload: view.payload,
+            };
+          }),
+        ),
+      });
+    }
+
+    return buildBackup(vaults);
+  }
+
+  /**
+   * Importa un backup creando recursos NUEVOS con ids UUIDv4 del
+   * cliente (ADR-015.3): sin fusionar, duplicar es lo esperado. Las
+   * carpetas se remapean a sus ids nuevos y, si una referencia no
+   * existe, el secreto cae a la raíz. `onProgress` informa «n de m».
+   */
+  async importBackup(
+    backup: BackupFile,
+    onProgress?: (done: number, total: number) => void,
+  ): Promise<{ vaults: number; folders: number; secrets: number }> {
+    const key = this.requireKey();
+    const total = backup.vaults.reduce(
+      (count, item) => count + 1 + item.folders.length + item.secrets.length,
+      0,
+    );
+    let done = 0;
+    const tick = (): void => {
+      done += 1;
+      onProgress?.(done, total);
+    };
+
+    for (const item of backup.vaults) {
+      const vaultId = crypto.randomUUID();
+      await firstValueFrom(
+        this.api.createVault({
+          id: vaultId,
+          encryptedName: await encryptEnvelope(item.name, key, buildAad(vaultId, 'vault_name', vaultId)),
+        }),
+      );
+      tick();
+
+      const folderIds = new Map<string, string>();
+      for (const folder of item.folders) {
+        const id = crypto.randomUUID();
+        await firstValueFrom(
+          this.api.createFolder({
+            id,
+            vaultId,
+            encryptedName: await encryptEnvelope(folder.name, key, buildAad(id, 'folder_name', vaultId)),
+          }),
+        );
+        folderIds.set(folder.id, id);
+        tick();
+      }
+
+      for (const secret of item.secrets) {
+        const id = crypto.randomUUID();
+        const draft: SecretDraft = {
+          title: secret.title,
+          type: secret.type,
+          favorite: secret.favorite,
+          folderId: (secret.folderId ? folderIds.get(secret.folderId) : undefined) ?? null,
+          payload: secret.payload,
+        };
+        const { encryptedTitle, encryptedPayload } = await this.seal(id, vaultId, draft);
+        await firstValueFrom(
+          this.api.createSecret({
+            id,
+            vaultId,
+            folderId: draft.folderId,
+            type: draft.type,
+            favorite: draft.favorite,
+            encryptedTitle,
+            encryptedPayload,
+          }),
+        );
+        tick();
+      }
+    }
+
+    await this.loadVaults();
+
+    return {
+      vaults: backup.vaults.length,
+      folders: backup.vaults.reduce((count, item) => count + item.folders.length, 0),
+      secrets: backup.vaults.reduce((count, item) => count + item.secrets.length, 0),
+    };
   }
 
   /** Cifra título y payload con el AAD del registro (ADR-012). */
