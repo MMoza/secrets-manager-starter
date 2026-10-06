@@ -1,85 +1,137 @@
-<section class="dashboard">
-  <h1>Tus vaults</h1>
+<section class="mx-auto w-full max-w-[56rem]">
+  <header class="mb-6">
+    <h1 class="page-title">Tus vaults</h1>
+    @if (vault.status() === 'locked') {
+      <p class="mt-1.5 text-sm leading-relaxed text-ink-secondary">
+        La Master Password vive solo en esta pestaña: al recargar o al pasar 15 minutos sin
+        actividad, el vault se bloquea y hay que volver a desbloquearlo.
+      </p>
+    } @else {
+      <p class="mt-1.5 text-sm leading-relaxed text-ink-secondary">
+        Sesión activa de <span class="font-mono text-ink">{{ auth.email() }}</span
+        >. Todo el contenido se descifra en tu navegador: el servidor solo guarda ciphertext.
+      </p>
+    }
+  </header>
 
   @if (vault.status() === 'locked') {
-    <p class="muted">
-      La Master Password vive solo en esta pestaña: al recargar o al
-      pasar 15 minutos sin actividad, el vault se bloquea y hay que
-      volver a desbloquearlo.
-    </p>
     <app-unlock />
   } @else {
-    <p class="muted">
-      Sesión activa de <strong>{{ auth.email() }}</strong>. Todo el
-      contenido se descifra en tu navegador: el servidor solo guarda
-      ciphertext.
-    </p>
-
-    <form class="create-vault" [formGroup]="form" (ngSubmit)="createVault()" novalidate>
+    <form class="flex gap-2" [formGroup]="form" (ngSubmit)="createVault()" novalidate>
       <input
         type="text"
         formControlName="name"
         placeholder="Nombre del nuevo vault"
         maxlength="100"
+        class="min-w-0 flex-1"
+        aria-label="Nombre del nuevo vault"
       />
-      <button type="submit" class="btn btn-primary" [disabled]="creating()">
+      <button
+        type="submit"
+        class="btn btn-primary"
+        [disabled]="creating()"
+        [attr.aria-busy]="creating()"
+      >
         @if (creating()) {
+          <app-icon name="loader-circle" [size]="16" class="spin" />
           Creando…
         } @else {
+          <app-icon name="plus" [size]="16" />
           Crear vault
         }
       </button>
     </form>
     @if (form.controls.name.touched && form.controls.name.invalid) {
-      <p class="field-error">El nombre es obligatorio (máx. 100 caracteres).</p>
+      <p class="field-error mt-2">El nombre es obligatorio (máx. 100 caracteres).</p>
     }
     @if (error(); as message) {
-      <p class="form-error" role="alert">{{ message }}</p>
+      <p class="form-error mt-3" role="alert">{{ message }}</p>
     }
 
     @if (vault.vaults().length === 0) {
-      <div class="placeholder">
-        <p>Aún no hay vaults. Crea el primero con el formulario de arriba.</p>
+      <div
+        class="mt-6 flex flex-col items-center gap-2 rounded-xl border border-dashed border-line bg-surface px-6 py-10 text-center"
+      >
+        <span
+          class="mb-1 flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-background-secondary text-ink-muted"
+        >
+          <app-icon name="vault" [size]="20" />
+        </span>
+        <p class="text-sm font-medium text-ink">Aún no hay vaults</p>
+        <p class="text-sm text-ink-muted">Crea el primero con el formulario de arriba.</p>
       </div>
     } @else {
-      <ul class="vault-list">
+      <ul class="mt-6 grid gap-3 sm:grid-cols-2">
         @for (item of vault.vaults(); track item.id) {
           <li>
-            <a [routerLink]="['/vault', item.id]" class="card vault-card">
-              <span class="vault-name">{{ item.name }}</span>
-              <span class="vault-meta muted">Actualizado {{ item.updatedAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+            <a
+              [routerLink]="['/vault', item.id]"
+              class="card flex items-center gap-3 p-4 transition-colors duration-150 hover:border-line-strong hover:bg-surface-elevated"
+            >
+              <span
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-background-secondary text-accent"
+              >
+                <app-icon name="vault" [size]="18" />
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm font-semibold text-ink">
+                  {{ item.name }}
+                </span>
+                <span class="mt-0.5 block font-mono text-xs text-ink-muted">
+                  Actualizado {{ item.updatedAt | date: 'dd/MM/yyyy HH:mm' }}
+                </span>
+              </span>
+              <app-icon name="chevron-right" [size]="16" class="text-ink-muted" />
             </a>
           </li>
         }
       </ul>
     }
 
-    <section class="backup" aria-labelledby="backup-title">
-      <h2 id="backup-title">Backup</h2>
-      <p class="muted">
-        Exporta todos los vaults como JSON <strong>descifrado</strong> o
-        restaura un backup previo. Importar crea vaults, carpetas y
-        secretos nuevos: nunca fusiona ni sustituye los actuales.
-      </p>
-      <p class="backup-warning" role="note">
-        El archivo exportado contiene todos tus secretos en claro.
-        Guárdalo con cuidado y bórralo cuando hayas terminado de restaurarlo.
+    <section class="card mt-8" aria-labelledby="backup-title">
+      <div class="flex items-center gap-2">
+        <span
+          class="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-background-secondary text-ink-secondary"
+        >
+          <app-icon name="braces" [size]="16" />
+        </span>
+        <h2 id="backup-title" class="text-base font-semibold text-ink">Backup</h2>
+      </div>
+
+      <p class="mt-3 text-sm leading-relaxed text-ink-secondary">
+        Exporta todos los vaults como JSON <strong>descifrado</strong> o restaura un backup previo.
+        Importar crea vaults, carpetas y secretos nuevos: nunca fusiona ni sustituye los actuales.
       </p>
 
-      <div class="actions">
+      <p
+        class="mt-3 flex items-start gap-2 rounded-lg border border-line bg-background-secondary px-3 py-2.5 text-sm leading-relaxed text-ink-secondary"
+        role="note"
+      >
+        <app-icon name="triangle-alert" [size]="16" class="mt-0.5 shrink-0 text-warning" />
+        <span>
+          El archivo exportado contiene todos tus secretos en claro. Guárdalo con cuidado y bórralo
+          cuando hayas terminado de restaurarlo.
+        </span>
+      </p>
+
+      <div class="mt-4 flex flex-wrap gap-2">
         <button
           id="export-backup"
           type="button"
           class="btn btn-primary"
           [disabled]="backupBusy()"
+          [attr.aria-busy]="backupBusy()"
           (click)="exportBackup()"
         >
+          <app-icon name="download" [size]="16" />
           Exportar JSON
         </button>
         <label class="btn" for="import-backup">
+          <app-icon name="upload" [size]="16" />
           Importar JSON
           <input
             id="import-backup"
+            class="sr-only"
             type="file"
             accept=".json,application/json"
             [disabled]="backupBusy()"
@@ -89,13 +141,13 @@
       </div>
 
       @if (backupProgress(); as progress) {
-        <p class="hint backup-progress" role="status">Importando… {{ progress }}</p>
+        <p class="hint mt-3 font-mono" role="status">Importando… {{ progress }}</p>
       }
       @if (backupNotice(); as notice) {
-        <p class="hint backup-ok" role="status">{{ notice }}</p>
+        <p class="mt-3 text-sm text-success" role="status">{{ notice }}</p>
       }
       @if (backupError(); as message) {
-        <p class="form-error" role="alert">{{ message }}</p>
+        <p class="form-error mt-3" role="alert">{{ message }}</p>
       }
     </section>
   }

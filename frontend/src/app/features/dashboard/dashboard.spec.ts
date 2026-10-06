@@ -28,7 +28,12 @@ describe('Dashboard — backup', () => {
     vault = {
       status: signal<'locked' | 'unlocked'>('unlocked'),
       vaults: signal<VaultView[]>([
-        { id: '11111111-2222-4333-8444-555555555555', name: 'Trabajo', createdAt: STAMP, updatedAt: STAMP },
+        {
+          id: '11111111-2222-4333-8444-555555555555',
+          name: 'Trabajo',
+          createdAt: STAMP,
+          updatedAt: STAMP,
+        },
       ]),
       createVault: vi.fn().mockResolvedValue(undefined),
       exportBackup: vi.fn().mockResolvedValue(buildBackup([])),
@@ -39,7 +44,10 @@ describe('Dashboard — backup', () => {
       providers: [
         provideRouter([]),
         { provide: VaultState, useValue: vault },
-        { provide: Auth, useValue: { status: signal('authenticated'), email: signal('demo@example.com') } },
+        {
+          provide: Auth,
+          useValue: { status: signal('authenticated'), email: signal('demo@example.com') },
+        },
       ],
     });
   });
@@ -59,7 +67,9 @@ describe('Dashboard — backup', () => {
     const revokeObjectURL = vi.fn();
     Object.defineProperty(URL, 'createObjectURL', { value: createObjectURL, configurable: true });
     Object.defineProperty(URL, 'revokeObjectURL', { value: revokeObjectURL, configurable: true });
-    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const anchorClick = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
 
     const fixture = create();
     fixture.nativeElement.querySelector('#export-backup').click();

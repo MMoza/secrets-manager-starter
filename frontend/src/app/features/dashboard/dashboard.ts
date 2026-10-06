@@ -4,9 +4,15 @@ import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Auth } from '../../core/auth/auth';
-import { backupFileName, MAX_BACKUP_BYTES, parseBackup, serializeBackup } from '../../core/backup/backup';
+import {
+  backupFileName,
+  MAX_BACKUP_BYTES,
+  parseBackup,
+  serializeBackup,
+} from '../../core/backup/backup';
 import { errorMessage } from '../../core/http/error-message';
 import { VaultState } from '../../core/vault/vault-state';
+import { Icon } from '../../shared/ui/icon';
 import { Unlock } from '../auth/unlock/unlock';
 
 /**
@@ -18,9 +24,8 @@ import { Unlock } from '../auth/unlock/unlock';
  */
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, ReactiveFormsModule, Unlock, DatePipe],
+  imports: [RouterLink, ReactiveFormsModule, Unlock, DatePipe, Icon],
   templateUrl: './dashboard.html',
-  styleUrl: './dashboard.css',
 })
 export class Dashboard {
   protected readonly auth = inject(Auth);
