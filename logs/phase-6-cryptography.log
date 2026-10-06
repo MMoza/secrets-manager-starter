@@ -1,0 +1,25 @@
+# Phase 6 — Cryptography
+
+## 2026-10-06 — ADR-014: guard de versiones, forma del envelope y KAT externo
+
+### Qué hice
+
+- Antes de tocar código pregunté el alcance y quedó en dos decisiones con el usuario: **guard más procedimiento escrito** para la migración de versiones (sin código especulativo — solo existe v1 y no hay nada que migrar) y **batería completa con KAT externo**. Después, `6723a3e docs(phase6): ADR-014 antes de endurecer el formato` (README regla 6): dispatch de versiones en el descifrado, validación de forma antes de Web Crypto, procedimiento servidor → cliente para evolucionar a vN y la lista explícita de lo que no se hace.
+- `cfc51ca feat(phase6): guard de versiones y forma del envelope antes de Web Crypto`: `assertEnvelopeShape` (versión → algoritmo → IV de 12 B → tag de 16 B, con el base64 inválido traducido a `CryptoError`) compartido por `decryptEnvelope` y `unwrapVaultKey`, con el prefijo del camino («descifrar»/«desbloquear»); `v` y `alg` dejaron de ser literales sueltos (`ENVELOPE_VERSION`, `ALG`), y `Envelope.php` apunta en un comentario al paso coordinado del `IdenticalTo(1)` al introducir vN. **6 tests del guard.**
+- `708100a test(phase6): bateria de tests criptograficos con KAT externo`: vector AES-256-GCM del suite oficial WPT (web-platform-tests, resultados generados con OpenSSL) descifrado por Web Crypto — los base64 se extrajeron **por script** de los ficheros originales y se verificaron antes con `openssl_decrypt` y Node WebCrypto; además unicidad de IV (con el IV intercambiado rompiendo el tag) y round-trip con Unicode, emoji y payload de 10 KB.
+- Verificación: **backend 38 tests, 351 assertions OK; frontend 49 tests (11 ficheros) OK**, `ng build` y `lint:container` en verde.
+
+### Qué aprendí
+
+- **En mi propia verificación del KAT llevaba la clave y el IV invertidos**: `openssl_decrypt($data, $cipher, $passphrase, $options, $iv, $tag, $aad)` recibe la clave de tercero y el IV de quinto, y yo los intercambiaba — el vector devolvía `false` y estuve a punto de culpar al vector. Un round-trip mínimo (cifrar «p» y descifrarlo) fallaba igual y lo delató. Junto a la lección de Phase 5 (los vectores no se transcriben): cuando un vector externo no cuadra, comprueba primero el orden de argumentos de tu propia rutina de comprobación.
+- **Extraer los vectores por script cambia la naturaleza del fallo**: con la transcripción a mano, un typo pone el test rojo por mi culpa; con un script que lee los ficheros originales del repo WPT y los verifica contra OpenSSL y Node WebCrypto, el test que queda en el repositorio es afirmación y comprobación a la vez — si pasa, toda la cadena cuadra.
+- **El modelo tipa `v: 1` y `alg: 'A256GCM'` como literales de contrato, así que un envelope corrupto ni siquiera se puede expresar en TypeScript**: los datos del servidor son JSON sin validar y los tipos no lo comprueban. El helper `untrusted()` del spec hace ese único cast — es exactamente la frontera que `assertEnvelopeShape` valida en runtime.
+- **Web Crypto no mira `v` ni `alg`**: la plataforma descifra con lo que la clave indique y calla; el dispatch de versiones y la comprobación de algoritmo son responsabilidad nuestra, no de la API. Sin el guard, un envelope de otra versión caería en el mensaje genérico de «clave incorrecta o datos alterados» en vez de «versión no soportada, actualiza la aplicación».
+
+### Bloqueos
+
+- Recorrido GUI manual y CSRF sobre una mutación real por HTTP pendientes de navegador conectado (mismo bloqueo desde Phase 4).
+
+### Siguiente paso
+
+- Phase 7 — Advanced (generator, TOTP, audit log, import/export, Messenger) y, si se conecta el navegador, el walkthrough manual de Phase 5/6.

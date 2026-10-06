@@ -89,21 +89,28 @@ Resultado:
 
 ## Phase 6 — Cryptography
 
+*(Alcance enmendado en ADR-011/012: encryption, decryption e integración con Web Crypto API se adelantaron a Phase 5 — el Vault no funciona sin ellos. A Phase 6 le quedan tests criptográficos, versionado/migración y endurecimiento del formato.)*
+
 Antes de implementar:
 
 - [x] Threat model revisado
 - [x] Primitive choices documentadas
 - [x] Key derivation definida
 - [x] Encryption format versionado
-- [ ] Tests criptográficos
+- [x] Tests criptográficos
 - [x] Documentar pérdida de Master Password
 
 Después:
 
-- [ ] Implementar encryption
-- [ ] Implementar decryption
-- [ ] Integrar Web Crypto API
-- [ ] Migración de versiones
+- [x] Implementar encryption *(Phase 5, ADR-012)*
+- [x] Implementar decryption *(Phase 5, ADR-012)*
+- [x] Integrar Web Crypto API *(Phase 5, ADR-012)*
+- [x] Endurecimiento del formato (guard de versión y forma del envelope, ADR-014)
+- [x] Migración de versiones (procedimiento servidor → cliente en ADR-014)
+
+Resultado:
+
+`decryptEnvelope` y `unwrapVaultKey` validan forma y versión antes de invocar Web Crypto — versión desconocida, algoritmo que no sea A256GCM, IV sin 96 bits, ciphertext sin los 16 B del tag o base64 roto saltan cada uno con su propio `CryptoError` (nada llega a la API genérica) —, y ADR-014 escribe el procedimiento de evolución a vN: servidor relajando `IdenticalTo(1)` primero, cliente después, re-cifrado perezoso al descubrir. Puerta de fase con la batería completa: dispatch, forma, unicidad del IV con el IV autenticado por el tag, round-trip Unicode/emoji/10 KB y **KAT externo del suite oficial WPT** verificado antes con OpenSSL — tercera referencia junto a los vectores PHP ↔ JS y los de Argon2id. **Backend 38 tests, 351 assertions OK; frontend 49 tests (Vitest) OK**, `lint:container` y `ng build` en verde.
 
 ## Phase 7 — Advanced
 
