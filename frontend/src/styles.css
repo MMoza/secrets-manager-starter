@@ -1,85 +1,486 @@
-/* Estilos globales: variables de tema y piezas compartidas (card, btn) */
+/*
+ * Tokens y primitivas del design system (DESIGN-SYSTEM.md).
+ *
+ * Estructura:
+ *   1. `@import 'tailwindcss'` — Tailwind v4 con preflight y capas.
+ *   2. Tokens de tema en `:root` (oscuro, por defecto) y `[data-theme]`
+ *      SIN capa: al ir sin `@layer` ganan siempre sobre el `@layer theme`
+ *      que emite Tailwind, así que el cambio de tema es fiable.
+ *   3. `@theme inline` — expone los tokens como utilidades Tailwind
+ *      (`bg-surface`, `text-ink-muted`, `border-line`…) referenciando las
+ *      variables del paso 2, para que sigan el tema.
+ *   4. Capa `base` — tipografía, campos de formulario, foco visible.
+ *   5. Capa `components` — primitivas compartidas (btn, card, alertas).
+ */
+@import 'tailwindcss';
+
+/* Los templates viven en src/app: HTML (templateUrl) y TS (template inline). */
+@source './app/**/*.{html,ts}';
+
+/* ------------------------------------------------------------------ */
+/* 1. Tokens — tema OSCURO (por defecto, DESIGN-SYSTEM §21)            */
+/* ------------------------------------------------------------------ */
 :root {
-  --text: #1c2333;
-  --muted: #5b647a;
-  --surface: #ffffff;
-  --background: #f4f6fb;
-  --border: #d8dde9;
-  --accent: #3b5bdb;
-  --danger: #c0392b;
+  color-scheme: dark;
+
+  /* Superficies */
+  --color-bg: #080b10;
+  --color-bg-secondary: #0f141b;
+  --color-surface: #151b23;
+  --color-surface-elevated: #1b2430;
+  --color-border: #27313d;
+  --color-border-strong: #364150;
+
+  /* Texto */
+  --color-text: #f8fafc;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted: #64748b;
+  --color-text-inverse: #080b10;
+
+  /* Marca */
+  --color-brand: #f97316;
+  --color-brand-hover: #fb923c;
+  --color-brand-active: #ea580c;
+  --color-brand-subtle: rgba(249, 115, 22, 0.12);
+  --color-brand-text: #f97316;
+  --color-on-brand: #080b10;
+  --color-focus-ring: rgba(249, 115, 22, 0.55);
+
+  /* Semánticos: solo para estados, nunca decoración */
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
+  --color-info: #3b82f6;
+
+  /* Overlay */
+  --overlay-scrim: rgba(8, 11, 16, 0.6);
+  --hover-surface: rgba(248, 250, 252, 0.05);
+  --active-surface: rgba(248, 250, 252, 0.09);
+
+  /* Tipografía (§3) */
+  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --text-display: 3rem;
+  --text-h1: 2.5rem;
+  --text-h2: 2rem;
+  --text-h3: 1.5rem;
+  --text-body: 1rem;
+  --text-small: 0.875rem;
+  --text-code: 0.875rem;
+  --leading-tight: 1.15;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.65;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Espaciado base 4 (§4) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+
+  /* Radio (§5) */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-full: 9999px;
+
+  /* Sombras (§6) */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.55);
+
+  /* Motion (§20) */
+  --motion-fast: 120ms;
+  --motion-normal: 150ms;
+  --motion-slow: 200ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-* {
-  box-sizing: border-box;
+/* ------------------------------------------------------------------ */
+/* 2. Tokens — tema CLARO (DESIGN-SYSTEM §22)                          */
+/* ------------------------------------------------------------------ */
+[data-theme='light'] {
+  color-scheme: light;
+
+  --color-bg: #f8fafc;
+  --color-bg-secondary: #f1f5f9;
+  --color-surface: #ffffff;
+  --color-surface-elevated: #ffffff;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+
+  --color-text: #0f172a;
+  --color-text-secondary: #334155;
+  --color-text-muted: #64748b;
+  --color-text-inverse: #ffffff;
+
+  --color-on-brand: #080b10;
+  --color-focus-ring: rgba(249, 115, 22, 0.45);
+
+  --overlay-scrim: rgba(8, 11, 16, 0.6);
+  --hover-surface: rgba(15, 23, 42, 0.05);
+  --active-surface: rgba(15, 23, 42, 0.09);
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.12);
 }
 
-html,
-body {
-  margin: 0;
-  min-height: 100%;
+/* ------------------------------------------------------------------ */
+/* 3. Utilidades Tailwind mapeadas a los tokens                        */
+/*     (nombres de utility ≠ nombres de token: así no hay variables    */
+/*      circulares al emitir el tema de Tailwind)                      */
+/* ------------------------------------------------------------------ */
+@theme inline {
+  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-background: var(--color-bg);
+  --color-background-secondary: var(--color-bg-secondary);
+  --color-surface: var(--color-surface);
+  --color-surface-elevated: var(--color-surface-elevated);
+  --color-line: var(--color-border);
+  --color-line-strong: var(--color-border-strong);
+  --color-ink: var(--color-text);
+  --color-ink-secondary: var(--color-text-secondary);
+  --color-ink-muted: var(--color-text-muted);
+  --color-ink-inverse: var(--color-text-inverse);
+  --color-accent: var(--color-brand);
+  --color-accent-hover: var(--color-brand-hover);
+  --color-accent-active: var(--color-brand-active);
+  --color-accent-subtle: var(--color-brand-subtle);
+  --color-on-accent: var(--color-on-brand);
+  --color-focus: var(--color-focus-ring);
+
+  /* Semánticos: `--color-success` etc. YA son el token (definido sin
+   * capa arriba), así que la utilidad resuelve al token directamente. */
+  --color-success: var(--color-success);
+  --color-warning: var(--color-warning);
+  --color-danger: var(--color-danger);
+  --color-info: var(--color-info);
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-full: 9999px;
+
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
 }
 
-body {
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
-  color: var(--text);
-  background: var(--background);
-  line-height: 1.5;
+/* ------------------------------------------------------------------ */
+/* 4. Base                                                             */
+/* ------------------------------------------------------------------ */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--leading-normal);
+    color: var(--color-text);
+    background: var(--color-bg);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    margin: 0;
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-tight);
+    color: var(--color-text);
+  }
+
+  h1 {
+    font-size: var(--text-h1);
+    letter-spacing: -0.02em;
+  }
+
+  h2 {
+    font-size: var(--text-h2);
+    letter-spacing: -0.01em;
+  }
+
+  h3 {
+    font-size: var(--text-h3);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  a {
+    color: inherit;
+  }
+
+  /* Foco visible siempre (§24): nunca se elimina. */
+  :focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: var(--font-mono);
+  }
+
+  /* Campos de formulario (§9): fondo subtil, borde, focus ring naranja. */
+  input,
+  select,
+  textarea {
+    width: 100%;
+    min-height: 40px;
+    padding: 9px var(--space-3);
+    font-family: inherit;
+    font-size: var(--text-body);
+    color: var(--color-text);
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    transition:
+      border-color var(--motion-fast) var(--ease-out),
+      box-shadow var(--motion-fast) var(--ease-out);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-text-muted);
+  }
+
+  input:focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: var(--color-brand);
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+  }
+
+  input[aria-invalid='true'],
+  textarea[aria-invalid='true'],
+  select[aria-invalid='true'] {
+    border-color: var(--color-danger);
+  }
+
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  textarea {
+    min-height: 96px;
+    resize: vertical;
+    line-height: var(--leading-normal);
+  }
+
+  /* El checkbox no hereda la geometría de campo completo. */
+  input[type='checkbox'],
+  input[type='radio'] {
+    width: auto;
+    min-height: auto;
+    accent-color: var(--color-brand);
+  }
+
+  select {
+    cursor: pointer;
+  }
 }
 
-.container {
-  padding: 1.25rem;
+/* ------------------------------------------------------------------ */
+/* 5. Primitivas compartidas                                           */
+/* ------------------------------------------------------------------ */
+@layer components {
+  /* Botones (§8) ---------------------------------------------------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    height: 40px;
+    padding: 0 var(--space-4);
+    font-family: inherit;
+    font-size: var(--text-small);
+    font-weight: var(--weight-medium);
+    line-height: 1;
+    color: var(--color-text);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    background: transparent;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    transition:
+      background-color var(--motion-fast) var(--ease-out),
+      border-color var(--motion-fast) var(--ease-out),
+      color var(--motion-fast) var(--ease-out),
+      opacity var(--motion-fast) var(--ease-out);
+  }
+
+  .btn:hover:not(:disabled) {
+    background: var(--hover-surface);
+    border-color: var(--color-border-strong);
+  }
+
+  .btn:active:not(:disabled) {
+    background: var(--active-surface);
+  }
+
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    font-weight: var(--weight-semibold);
+    color: var(--color-on-brand);
+    background: var(--color-brand);
+    border-color: var(--color-brand);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-brand-hover);
+    border-color: var(--color-brand-hover);
+  }
+
+  .btn-primary:active:not(:disabled) {
+    background: var(--color-brand-active);
+    border-color: var(--color-brand-active);
+  }
+
+  /* Ghost: sin fondo ni borde, para toolbars. */
+  .btn-quiet {
+    color: var(--color-text-secondary);
+    background: transparent;
+    border-color: transparent;
+  }
+
+  .btn-quiet:hover:not(:disabled) {
+    color: var(--color-text);
+    background: var(--hover-surface);
+  }
+
+  .btn-danger {
+    color: #ffffff;
+    background: var(--color-danger);
+    border-color: var(--color-danger);
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    filter: brightness(1.08);
+    background: var(--color-danger);
+    border-color: var(--color-danger);
+  }
+
+  /* Tamaño pequeño (rows, headers). */
+  .btn-sm {
+    height: 32px;
+    padding: 0 var(--space-3);
+    font-size: var(--text-small);
+  }
+
+  /* Card (§11) ------------------------------------------------------ */
+  .card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    padding: var(--space-5);
+  }
+
+  /* Texto auxiliar -------------------------------------------------- */
+  .muted {
+    color: var(--color-text-muted);
+  }
+
+  .hint {
+    font-size: var(--text-small);
+    color: var(--color-text-muted);
+  }
+
+  /* Título de página de la app: la app es densa, no una landing. */
+  .page-title {
+    font-size: var(--text-h3);
+    font-weight: var(--weight-semibold);
+    letter-spacing: -0.01em;
+  }
+
+  /* Errores de formulario (§10) ------------------------------------- */
+  .field-error {
+    margin: 0;
+    font-size: var(--text-small);
+    color: var(--color-danger);
+  }
+
+  .form-error {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--text-small);
+    color: var(--color-danger);
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    border-radius: var(--radius-md);
+  }
+
+  /* Checkbox en línea con su label (§10) ---------------------------- */
+  .check {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-small);
+    font-weight: var(--weight-medium);
+    color: var(--color-text-secondary);
+    cursor: pointer;
+  }
+
+  /* Spinner (§18) --------------------------------------------------- */
+  .spin {
+    animation: ds-spin 800ms linear infinite;
+  }
 }
 
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 1.5rem;
+@keyframes ds-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
-.muted {
-  color: var(--muted);
+/* Estado de carga de un botón: el ancho no cambia (sin reflow). */
+.btn[aria-busy='true'] {
+  cursor: progress;
 }
 
-.btn {
-  display: inline-block;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 0.9375rem;
-  padding: 0.5rem 0.9rem;
-  cursor: pointer;
-  text-decoration: none;
-}
-
-.btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-  font-weight: 600;
-}
-
-.btn-primary:hover {
-  filter: brightness(1.08);
-  color: #fff;
-}
-
-.btn:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-
-.btn-quiet {
-  background: transparent;
+/* Movimiento reducido (§24): nada de shimmer, entradas ni spin. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
