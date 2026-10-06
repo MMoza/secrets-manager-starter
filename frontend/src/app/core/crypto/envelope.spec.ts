@@ -168,6 +168,53 @@ describe('envelopes AES-256-GCM', () => {
 
     expect(await decryptEnvelope(envelope, key, aad)).toBe('Vector interop PHP↔JS');
   });
+
+  // ── ADR-014: batería de tests criptográficos ─────────────────────
+
+  it('descifra el vector conocido AES-256-GCM del suite oficial WPT (KAT externo)', async () => {
+    // Tercera referencia independiente además de los vectores PHP ↔ JS
+    // y los de Argon2id: vector de web-platform-tests/wpt,
+    // WebCryptoAPI/encrypt_decrypt (aes_gcm_96_iv_fixtures +
+    // aes_common_fixtures), resultados generados con OpenSSL. Los
+    // base64 se extrajeron por script desde los ficheros originales y
+    // se verificaron con openssl_decrypt antes de incrustarlos.
+    const envelope: Envelope = {
+      v: 1,
+      alg: 'A256GCM',
+      iv: 'OpJzKqbqOb85huDH',
+      ct:
+        'v0inAXralNoP78qBYGzlnYqh6EdQvHY9S2l4yQ5mZvBvg7RTX0kCis04CYnj60lHyD72AN/RA/9xcD9nKZpNDZVZXk+EwXIoniE38oJtiEV8gpYoRdPgmtHzQTrm/R8VSGYS+ovm6wtsuIVstYq8vVtbc9hECeUemoR227frscXdOg1afsZKV6LiBzO4D9FRVoqpmgzOOrvksURBPkSNXfFpHe8UZt4x0RKi98jwevTMlEM6dqRf5kTyy4qRhAbgzuqDt4n5Agv+e+tGDojPTDkWJjHF23sr8b9A05iyjKUBvTRPuNU417YbG0bzZf8ybNJpDRbasO4kcfsS2orWwRV64H12hqGuglbplZchH1g/Wz/RkZ5tKrArF5cxZccjZZ6LxtvRfd3NY0WOpYtu3Lji7pWhr6unqkETnKbb51cU4jrShm6gsHb6SVbVdDVyGGUiuTvtLyfOQwxK7IIH+dnL9XoO5jXLfl2DMwIA56FvKn6teVCzO7qF7Py8lWPdtjcFJlOEK3vprtCMpU0Byi4Gt8/2fSVu4j2bwsaZawEIABd8EgSQ65JN3HuYctt/O34KT2rGCxtvC5sBiSZKA/jh3ctWBJQZWJC5JnKLMEpSrCRzwd/ckEVbBVM4ij81AEYL2UD68a+gJU5coGsm',
+    };
+    const katKey = await importKey(base64ToBytes('Z2k4I/sdWAc/kezpzDr5EOVTJhak0nsT63t02AALvzA='));
+    const aad = base64ToBytes('VGhlcmUgYXJlIDcgZnVydGhlciBlZGl0b3JpYWwgbm90ZXMgaW4gdGhlIGRvY3VtZW50Lg==');
+
+    expect(await decryptEnvelope(envelope, katKey, aad)).toBe(
+      'This specification describes a JavaScript API for performing basic cryptographic operations in web applications, such as hashing, signature generation and verification, and encryption and decryption. Additionally, it describes an API for applications to generate and/or manage the keying material necessary to perform these operations. Uses for this API range from user or service authentication, document or code signing, and the confidentiality and integrity of communications.',
+    );
+  });
+
+  it('dos cifrados del mismo texto no reutilizan IV', async () => {
+    const aad = buildAad(SECRET_ID, 'title', VAULT_ID);
+    const first = await encryptEnvelope('mismo texto', key, aad);
+    const second = await encryptEnvelope('mismo texto', key, aad);
+
+    expect(first.iv).not.toBe(second.iv);
+    expect(first.ct).not.toBe(second.ct);
+    expect(await decryptEnvelope(first, key, aad)).toBe('mismo texto');
+    expect(await decryptEnvelope(second, key, aad)).toBe('mismo texto');
+
+    // El IV también está autenticado: intercambiarlo rompe el tag
+    await expect(decryptEnvelope({ ...first, iv: second.iv }, key, aad)).rejects.toBeInstanceOf(CryptoError);
+  });
+
+  it('round-trip con Unicode, emoji y payload largo', async () => {
+    const aad = buildAad(SECRET_ID, 'payload', VAULT_ID);
+    const plaintext = 'Ñandú ✓🔐 çñáéíóú 中文 עברית\n' + 'x'.repeat(10_000);
+
+    const envelope = await encryptEnvelope(plaintext, key, aad);
+
+    expect(await decryptEnvelope(envelope, key, aad)).toBe(plaintext);
+  });
 });
 
 async function importKey(raw: Uint8Array, usages: KeyUsage[] = ['encrypt', 'decrypt']): Promise<CryptoKey> {
