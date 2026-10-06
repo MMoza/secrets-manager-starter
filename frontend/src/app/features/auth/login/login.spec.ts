@@ -38,7 +38,9 @@ describe('Login', () => {
     expect(auth.login).toHaveBeenCalledWith('demo@example.com', 'master-password');
     expect(vault.unlock).toHaveBeenCalledWith('master-password');
     // El unlock ocurre antes de entrar al dashboard
-    expect(vault.unlock.mock.invocationCallOrder[0]).toBeLessThan(router.navigate.mock.invocationCallOrder[0]);
+    expect(vault.unlock.mock.invocationCallOrder[0]).toBeLessThan(
+      router.navigate.mock.invocationCallOrder[0],
+    );
   });
 
   it('si el unlock falla, la sesión creada sigue y se navega igualmente', async () => {

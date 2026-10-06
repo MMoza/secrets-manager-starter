@@ -446,6 +446,14 @@
     border-radius: var(--radius-md);
   }
 
+  /* Label de campo (§10): visible siempre, el placeholder no lo sustituye. */
+  label {
+    display: block;
+    font-size: var(--text-small);
+    font-weight: var(--weight-medium);
+    color: var(--color-text-secondary);
+  }
+
   /* Checkbox en línea con su label (§10) ---------------------------- */
   .check {
     display: inline-flex;

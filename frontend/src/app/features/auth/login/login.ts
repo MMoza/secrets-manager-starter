@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Auth } from '../../../core/auth/auth';
 import { VaultState } from '../../../core/vault/vault-state';
+import { Icon } from '../../../shared/ui/icon';
 
 /**
  * Formulario de login con Reactive Forms: dos pasos ocultos para el
@@ -12,9 +13,8 @@ import { VaultState } from '../../../core/vault/vault-state';
  */
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, Icon],
   templateUrl: './login.html',
-  styleUrl: './login.css',
 })
 export class Login {
   private readonly auth = inject(Auth);
@@ -22,7 +22,10 @@ export class Login {
   private readonly router = inject(Router);
 
   protected readonly form = new FormGroup({
-    email: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email] }),
+    email: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.email],
+    }),
     password: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
   });
 

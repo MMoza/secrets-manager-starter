@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { errorMessage } from '../../../core/http/error-message';
 import { VaultState } from '../../../core/vault/vault-state';
+import { Icon } from '../../../shared/ui/icon';
 
 /**
  * Prompt de desbloqueo del vault (ADR-013): pide la Master Password y
@@ -10,9 +11,8 @@ import { VaultState } from '../../../core/vault/vault-state';
  */
 @Component({
   selector: 'app-unlock',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, Icon],
   templateUrl: './unlock.html',
-  styleUrl: './unlock.css',
 })
 export class Unlock {
   protected readonly vault = inject(VaultState);
