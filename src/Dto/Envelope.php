@@ -7,6 +7,10 @@ use Symfony\Component\Validator\Constraints as Assert;
 /**
  * Envelope AES-256-GCM versionado (ADR-005, openapi Envelope):
  * {v, alg, iv, ct}. El iv es aleatorio de 96 bits por operación.
+ *
+ * Al introducir vN, relajar la restricción de versión a la lista de
+ * versiones soportadas ANTES de desplegar el cliente que la emite
+ * (ADR-014, procedimiento servidor → cliente).
  */
 final readonly class Envelope
 {

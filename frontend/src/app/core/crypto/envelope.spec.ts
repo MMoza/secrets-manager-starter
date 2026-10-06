@@ -53,6 +53,72 @@ describe('envelopes AES-256-GCM', () => {
     await expect(decryptEnvelope(tampered, key, aad)).rejects.toBeInstanceOf(CryptoError);
   });
 
+  // ── ADR-014: forma y versión antes de Web Crypto ─────────────────
+
+  it('rechaza una versión desconocida con su mensaje propio (dispatch)', async () => {
+    const aad = buildAad(SECRET_ID, 'title', VAULT_ID);
+    const envelope = await encryptEnvelope('secreto', key, aad);
+
+    // Si hubiera llegado a Web Crypto, el error sería el genérico de
+    // «clave incorrecta o datos alterados»: el mensaje específico
+    // demuestra que el guard cortó antes
+    await expect(decryptEnvelope(untrusted(envelope, { v: 2 }), key, aad)).rejects.toThrow(
+      'No se pudo descifrar: versión de formato no soportada (v2). Actualiza la aplicación.',
+    );
+    await expect(decryptEnvelope(untrusted(envelope, { v: 0 }), key, aad)).rejects.toThrow(
+      'versión de formato no soportada (v0)',
+    );
+  });
+
+  it('rechaza un algoritmo distinto de A256GCM', async () => {
+    const aad = buildAad(SECRET_ID, 'title', VAULT_ID);
+    const envelope = await encryptEnvelope('secreto', key, aad);
+
+    await expect(decryptEnvelope(untrusted(envelope, { alg: 'A128GCM' }), key, aad)).rejects.toThrow(
+      'No se pudo descifrar: algoritmo no soportado (A128GCM)',
+    );
+  });
+
+  it('rechaza un IV que no tiene 96 bits', async () => {
+    const aad = buildAad(SECRET_ID, 'title', VAULT_ID);
+    const envelope = await encryptEnvelope('secreto', key, aad);
+
+    await expect(decryptEnvelope({ ...envelope, iv: bytesToBase64(new Uint8Array(11)) }, key, aad)).rejects.toThrow(
+      'No se pudo descifrar: IV de 11 bytes en vez de 12 — ¿datos alterados?',
+    );
+  });
+
+  it('rechaza un ciphertext más corto que el tag GCM', async () => {
+    const aad = buildAad(SECRET_ID, 'title', VAULT_ID);
+    const envelope = await encryptEnvelope('secreto', key, aad);
+
+    await expect(decryptEnvelope({ ...envelope, ct: bytesToBase64(new Uint8Array(8)) }, key, aad)).rejects.toThrow(
+      'No se pudo descifrar: ciphertext más corto que el tag GCM — ¿datos alterados?',
+    );
+  });
+
+  it('un base64 inválido sale como CryptoError, no como excepción suelta', async () => {
+    const aad = buildAad(SECRET_ID, 'title', VAULT_ID);
+    const envelope = await encryptEnvelope('secreto', key, aad);
+
+    // atob lanza InvalidCharacterError: el guard lo traduce (ADR-014)
+    await expect(decryptEnvelope({ ...envelope, iv: '@@@' }, key, aad)).rejects.toThrow(
+      'No se pudo descifrar: el envelope no es base64 válido',
+    );
+  });
+
+  it('la envoltura de la Vault Key también valida la forma con su verbo', async () => {
+    const masterKey = crypto.getRandomValues(new Uint8Array(32));
+    const wrapped = await wrap(crypto.getRandomValues(new Uint8Array(32)), await importKey(masterKey), VAULT_KEY_AAD);
+
+    await expect(unwrapVaultKey(untrusted(wrapped, { v: 2 }), masterKey)).rejects.toThrow(
+      'No se pudo desbloquear: versión de formato no soportada (v2). Actualiza la aplicación.',
+    );
+    await expect(unwrapVaultKey(untrusted(wrapped, { alg: 'HS256' }), masterKey)).rejects.toThrow(
+      'No se pudo desbloquear: algoritmo no soportado (HS256)',
+    );
+  });
+
   it('la envoltura de la Vault Key se desenvuelve con su AAD y falla con otro', async () => {
     const masterKey = crypto.getRandomValues(new Uint8Array(32));
     const vaultKey = crypto.getRandomValues(new Uint8Array(32));
@@ -106,6 +172,16 @@ describe('envelopes AES-256-GCM', () => {
 
 async function importKey(raw: Uint8Array, usages: KeyUsage[] = ['encrypt', 'decrypt']): Promise<CryptoKey> {
   return crypto.subtle.importKey('raw', raw.slice().buffer as ArrayBuffer, 'AES-GCM', false, usages);
+}
+
+/**
+ * Envelope entrante sin validar: el modelo tipa `v: 1` y
+ * `alg: 'A256GCM'` por el contrato, pero el JSON que llega del
+ * servidor no lo comprueba nadie — exactamente lo que valida
+ * `assertEnvelopeShape` en runtime (ADR-014).
+ */
+function untrusted(envelope: Envelope, patch: { [K in keyof Envelope]?: unknown }): Envelope {
+  return { ...envelope, ...patch } as unknown as Envelope;
 }
 
 /** Envuelve bytes de Vault Key como hace el backend (misma fórmula, ADR-012). */

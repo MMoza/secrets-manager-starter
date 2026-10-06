@@ -1,6 +1,5 @@
 import type { Envelope } from '../../shared/models/auth.models';
-import { base64ToBytes } from './base64';
-import { CryptoError, VAULT_KEY_AAD } from './envelope';
+import { assertEnvelopeShape, CryptoError, VAULT_KEY_AAD } from './envelope';
 
 /**
  * Envoltura de la Vault Key (ADR-003/012): el servidor solo guarda los
@@ -8,15 +7,18 @@ import { CryptoError, VAULT_KEY_AAD } from './envelope';
  *
  * La clave resultante se importa como no extractable: ni la UI ni un
  * atacante con XSS que lea JS podrían leer los bytes de la Vault Key
- * desde el objeto, solo usarla para cifrar/descifrar.
+ * desde el objeto, solo usarla para cifrar/descifrar. La forma del
+ * envelope se valida antes de Web Crypto como en el resto (ADR-014).
  */
 export async function unwrapVaultKey(wrapped: Envelope, masterKey: Uint8Array): Promise<CryptoKey> {
+  const { iv, ct } = assertEnvelopeShape(wrapped, 'desbloquear');
+
   try {
     const unwrapKey = await crypto.subtle.importKey('raw', toArrayBuffer(masterKey), 'AES-GCM', false, ['decrypt']);
     const rawVaultKey = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: base64ToBytes(wrapped.iv), additionalData: VAULT_KEY_AAD },
+      { name: 'AES-GCM', iv, additionalData: VAULT_KEY_AAD },
       unwrapKey,
-      base64ToBytes(wrapped.ct),
+      ct,
     );
 
     return await crypto.subtle.importKey('raw', rawVaultKey, 'AES-GCM', false, ['encrypt', 'decrypt']);
