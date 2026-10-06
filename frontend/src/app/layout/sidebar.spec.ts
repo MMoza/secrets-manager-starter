@@ -2,22 +2,19 @@ import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Auth } from '../core/auth/auth';
-import { VaultState } from '../core/vault/vault-state';
-import type { VaultView } from '../shared/models/vault.models';
 import { Sidebar } from './sidebar';
 
 /**
- * ADR-016.5: la auditoría se enlaza con la sesión abierta (no exige
- * unlock — la auditoría es metadata del servidor). El sidebar es quien
- * la enlaza, junto a los vaults de la sesión.
+ * Navegación lateral (UX §3, ADR-017): grupos Resumen · Vaults ·
+ * Herramientas · Cuenta sobre el mapa `/app`, y nada de navegación
+ * con la sesión cerrada. El enlace a Auditoría sigue vivo sin
+ * unlock — la auditoría es metadata del servidor (ADR-016.5).
  */
 describe('Sidebar', () => {
   let authStatus: ReturnType<typeof signal<'authenticated' | 'anonymous'>>;
-  let vaults: ReturnType<typeof signal<VaultView[]>>;
 
   beforeEach(() => {
     authStatus = signal<'authenticated' | 'anonymous'>('authenticated');
-    vaults = signal<VaultView[]>([]);
 
     TestBed.configureTestingModule({
       providers: [
@@ -26,7 +23,6 @@ describe('Sidebar', () => {
           provide: Auth,
           useValue: { status: authStatus, email: signal('demo@example.com') },
         },
-        { provide: VaultState, useValue: { status: signal('unlocked'), vaults, lock: vi.fn() } },
       ],
     });
   });
@@ -37,31 +33,45 @@ describe('Sidebar', () => {
     return fixture;
   }
 
-  it('con sesión abierta muestra el enlace a Auditoría', () => {
+  function hrefs(fixture: ComponentFixture<Sidebar>): (string | null)[] {
+    return [...fixture.nativeElement.querySelectorAll('a')].map((link: HTMLAnchorElement) =>
+      link.getAttribute('href'),
+    );
+  }
+
+  it('enlaza todo el mapa de destinos de /app', () => {
     const fixture = create();
 
-    const link = fixture.nativeElement.querySelector('a[href="/audit"]');
-    expect(link?.textContent).toContain('Auditoría');
+    expect(hrefs(fixture)).toEqual(
+      expect.arrayContaining([
+        '/app',
+        '/app/vaults',
+        '/app/tools/password-generator',
+        '/app/tools/audit',
+        '/app/tools/backups',
+        '/app/security',
+        '/app/settings',
+      ]),
+    );
   });
 
-  it('sin sesión no hay enlace de auditoría', () => {
+  it('muestra las secciones agrupadas de Herramientas y Cuenta', () => {
+    const fixture = create();
+
+    const labels = [...fixture.nativeElement.querySelectorAll('.nav-label')].map(
+      (node: HTMLElement) => node.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Herramientas', 'Cuenta']);
+    expect(
+      fixture.nativeElement.querySelector('a[href="/app/tools/audit"]')?.textContent,
+    ).toContain('Auditoría');
+  });
+
+  it('sin sesión no hay navegación lateral', () => {
     authStatus.set('anonymous');
 
     const fixture = create();
 
-    expect(fixture.nativeElement.querySelector('a[href="/audit"]')).toBeNull();
-  });
-
-  it('lista los vaults de la sesión como destinos', () => {
-    vaults.set([
-      { id: '11111111-2222-4333-8444-555555555555', name: 'Trabajo', createdAt: '', updatedAt: '' },
-    ]);
-
-    const fixture = create();
-
-    const link = fixture.nativeElement.querySelector(
-      'a[href="/vault/11111111-2222-4333-8444-555555555555"]',
-    );
-    expect(link?.textContent).toContain('Trabajo');
+    expect(fixture.nativeElement.querySelector('nav')).toBeNull();
   });
 });

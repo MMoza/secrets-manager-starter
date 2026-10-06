@@ -11,7 +11,5 @@ import { Auth } from '../auth/auth';
 export const authGuard: CanActivateFn = () => {
   const auth = inject(Auth);
 
-  return auth.status() === 'authenticated'
-    ? true
-    : inject(Router).createUrlTree(['/login']);
+  return auth.status() === 'authenticated' ? true : inject(Router).createUrlTree(['/login']);
 };

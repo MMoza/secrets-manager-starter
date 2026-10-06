@@ -13,7 +13,9 @@ function authStub(status: Status) {
 }
 
 const runGuard = (guard: CanActivateFn) =>
-  TestBed.runInInjectionContext(() => guard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot));
+  TestBed.runInInjectionContext(() =>
+    guard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
+  );
 
 describe('guards de sesion', () => {
   afterEach(() => TestBed.resetTestingModule());
@@ -51,12 +53,12 @@ describe('guards de sesion', () => {
       expect(runGuard(guestGuard)).toBe(true);
     });
 
-    it('redirige al dashboard si ya hay sesion', () => {
+    it('redirige al resumen /app si ya hay sesion', () => {
       setup('authenticated');
 
       const result = runGuard(guestGuard);
       expect(result).toBeInstanceOf(UrlTree);
-      expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe('/dashboard');
+      expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe('/app');
     });
   });
 });

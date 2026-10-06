@@ -131,10 +131,10 @@ describe('Audit', () => {
     expect(fixture.nativeElement.textContent).toContain('No se pudo cargar la auditoría.');
   });
 
-  it('la ruta /audit está declarada con authGuard y carga perezosa', () => {
+  it('la ruta /app/tools/audit está declarada con authGuard y carga perezosa', () => {
     nextRequest().flush(page(1, 0, []));
 
-    const route = routes.find((item) => item.path === 'audit');
+    const route = routes.find((item) => item.path === 'app/tools/audit');
 
     expect(route?.canActivate).toEqual([authGuard]);
     expect(typeof route?.loadComponent).toBe('function');

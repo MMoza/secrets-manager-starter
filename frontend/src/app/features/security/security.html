@@ -1,0 +1,94 @@
+<section class="mx-auto w-full max-w-[48rem]">
+  <header class="mb-6">
+    <h1 class="page-title">Seguridad</h1>
+    <p class="mt-1.5 text-sm leading-relaxed text-ink-secondary">
+      Estado de la sesión de <span class="font-mono text-ink">{{ auth.email() }}</span> y política
+      de seguridad de la cuenta.
+    </p>
+  </header>
+
+  <div class="grid gap-4 sm:grid-cols-2">
+    <section class="card" aria-labelledby="state-title">
+      <div class="flex items-center gap-2">
+        <span
+          class="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-background-secondary"
+          [class.text-success]="vault.status() === 'unlocked'"
+          [class.text-warning]="vault.status() === 'locked'"
+        >
+          <app-icon [name]="vault.status() === 'unlocked' ? 'lock-open' : 'lock'" [size]="16" />
+        </span>
+        <h2 id="state-title" class="text-base font-semibold text-ink">Estado del vault</h2>
+      </div>
+
+      @if (vault.status() === 'unlocked') {
+        <p class="mt-3 text-sm leading-relaxed text-ink-secondary">
+          Desbloqueado en esta pestaña: la Vault Key vive solo en memoria y nunca se escribe en
+          disco.
+        </p>
+        <div class="mt-4">
+          <button type="button" class="btn" (click)="vault.lock()">
+            <app-icon name="lock" [size]="16" />
+            Bloquear ahora
+          </button>
+        </div>
+      } @else {
+        <p class="mt-3 text-sm leading-relaxed text-ink-secondary">
+          Bloqueado: no hay claves ni datos descifrados en memoria.
+        </p>
+      }
+    </section>
+
+    <section class="card" aria-labelledby="autolock-title">
+      <div class="flex items-center gap-2">
+        <span
+          class="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-background-secondary text-ink-secondary"
+        >
+          <app-icon name="clock" [size]="16" />
+        </span>
+        <h2 id="autolock-title" class="text-base font-semibold text-ink">Bloqueo automático</h2>
+      </div>
+      <p class="mt-3 text-sm leading-relaxed text-ink-secondary">
+        Tras {{ autoLockMinutes }} minutos sin actividad el vault se bloquea solo y la Master
+        Password hay que volver a introducirla. La sesión HTTP no se cierra: solo se olvida lo
+        descifrado.
+      </p>
+    </section>
+
+    <section class="card" aria-labelledby="recovery-title">
+      <div class="flex items-center gap-2">
+        <span
+          class="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-background-secondary text-ink-secondary"
+        >
+          <app-icon name="shield-check" [size]="16" />
+        </span>
+        <h2 id="recovery-title" class="text-base font-semibold text-ink">Master Password</h2>
+      </div>
+      <p class="mt-3 text-sm leading-relaxed text-ink-secondary">
+        Derivada con Argon2id y jamás enviada al servidor. Por eso
+        <strong class="text-ink">no existe recuperación</strong>: si la pierdes, nadie — ni tú, ni
+        el servidor — puede descifrar tus vaults. Guárdala en un gestor de confianza o en papel.
+      </p>
+    </section>
+
+    <section class="card" aria-labelledby="audit-title">
+      <div class="flex items-center gap-2">
+        <span
+          class="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-background-secondary text-ink-secondary"
+        >
+          <app-icon name="activity" [size]="16" />
+        </span>
+        <h2 id="audit-title" class="text-base font-semibold text-ink">Eventos de seguridad</h2>
+      </div>
+      <p class="mt-3 text-sm leading-relaxed text-ink-secondary">
+        Inicios de sesión, secretos creados, modificados y eliminados: metadata del servidor, sin
+        contenido.
+      </p>
+      <div class="mt-4">
+        <a routerLink="/app/tools/audit" class="btn btn-sm">
+          <app-icon name="activity" [size]="14" />
+          Ver auditoría
+        </a>
+      </div>
+    </section>
+  </div>
+</section>

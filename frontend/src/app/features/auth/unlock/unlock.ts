@@ -7,7 +7,7 @@ import { Icon } from '../../../shared/ui/icon';
 /**
  * Prompt de desbloqueo del vault (ADR-013): pide la Master Password y
  * hace el unlock 100% local (derive + unwrap, sin llamada al servidor).
- * Se usa en /dashboard y en /vault/:id cuando el estado está bloqueado.
+ * Se usa en /app y en el contexto de vault cuando el estado está bloqueado.
  */
 @Component({
   selector: 'app-unlock',

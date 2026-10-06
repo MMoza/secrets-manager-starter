@@ -31,13 +31,13 @@ describe('Login', () => {
     });
   });
 
-  it('tras el login desenvuelve la Vault Key y navega al dashboard', async () => {
+  it('tras el login desenvuelve la Vault Key y navega al resumen', async () => {
     createAndSubmit('demo@example.com', 'master-password');
 
-    await vi.waitFor(() => expect(router.navigate).toHaveBeenCalledWith(['/dashboard']));
+    await vi.waitFor(() => expect(router.navigate).toHaveBeenCalledWith(['/app']));
     expect(auth.login).toHaveBeenCalledWith('demo@example.com', 'master-password');
     expect(vault.unlock).toHaveBeenCalledWith('master-password');
-    // El unlock ocurre antes de entrar al dashboard
+    // El unlock ocurre antes de entrar en /app
     expect(vault.unlock.mock.invocationCallOrder[0]).toBeLessThan(
       router.navigate.mock.invocationCallOrder[0],
     );
@@ -48,10 +48,10 @@ describe('Login', () => {
 
     const fixture = createAndSubmit('demo@example.com', 'master-password');
 
-    await vi.waitFor(() => expect(router.navigate).toHaveBeenCalledWith(['/dashboard']));
+    await vi.waitFor(() => expect(router.navigate).toHaveBeenCalledWith(['/app']));
     expect(auth.login).toHaveBeenCalled();
     fixture.detectChanges();
-    // Sin sesión habría error visible; con ella, el dashboard muestra el prompt
+    // Sin sesión habría error visible; con ella, /app muestra el prompt
     expect(fixture.nativeElement.querySelector('.form-error')).toBeNull();
   });
 

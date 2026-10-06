@@ -47,9 +47,9 @@ export class Login {
       await this.auth.login(email, password);
       // Auto-unlock tras login (ADR-013): la Master Password está en
       // mano y no se guarda; se deriva la Vault Key en este acto. Si el
-      // desenvuelta fallara, /dashboard mostrará el prompt de unlock.
+      // desenvuelta fallara, /app mostrará el prompt de unlock.
       await this.vault.unlock(password).catch(() => undefined);
-      await this.router.navigate(['/dashboard']);
+      await this.router.navigate(['/app']);
     } catch (err) {
       this.error.set(this.messageFor(err));
     } finally {

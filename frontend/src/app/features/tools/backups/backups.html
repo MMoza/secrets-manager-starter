@@ -1,0 +1,90 @@
+<section class="mx-auto w-full max-w-[56rem]">
+  <header class="mb-6">
+    <h1 class="page-title">Backups</h1>
+    <p class="mt-1.5 text-sm leading-relaxed text-ink-secondary">
+      Exporta todos tus vaults como JSON <strong class="text-ink">descifrado</strong> o restaura un
+      backup previo. Importar crea vaults, carpetas y secretos nuevos: nunca fusiona ni sustituye
+      los actuales.
+    </p>
+  </header>
+
+  @if (vault.status() === 'locked') {
+    <app-unlock />
+  } @else {
+    <p
+      class="flex items-start gap-2 rounded-lg border border-line bg-background-secondary px-3 py-2.5 text-sm leading-relaxed text-ink-secondary"
+      role="note"
+    >
+      <app-icon name="triangle-alert" [size]="16" class="mt-0.5 shrink-0 text-warning" />
+      <span>
+        El archivo exportado contiene todos tus secretos en claro. Guárdalo con cuidado y bórralo
+        cuando hayas terminado de restaurarlo.
+      </span>
+    </p>
+
+    <section class="card mt-4" aria-labelledby="export-title">
+      <div class="flex items-center gap-2">
+        <span
+          class="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-background-secondary text-ink-secondary"
+        >
+          <app-icon name="download" [size]="16" />
+        </span>
+        <h2 id="export-title" class="text-base font-semibold text-ink">Exportar</h2>
+      </div>
+      <p class="mt-3 text-sm leading-relaxed text-ink-secondary">
+        Descarga el estado completo de la cuenta en un JSON legible por humanos.
+      </p>
+      <div class="mt-4">
+        <button
+          id="export-backup"
+          type="button"
+          class="btn btn-primary"
+          [disabled]="busy()"
+          [attr.aria-busy]="busy()"
+          (click)="exportBackup()"
+        >
+          <app-icon name="download" [size]="16" />
+          Exportar JSON
+        </button>
+      </div>
+    </section>
+
+    <section class="card mt-4" aria-labelledby="import-title">
+      <div class="flex items-center gap-2">
+        <span
+          class="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-background-secondary text-ink-secondary"
+        >
+          <app-icon name="upload" [size]="16" />
+        </span>
+        <h2 id="import-title" class="text-base font-semibold text-ink">Restaurar</h2>
+      </div>
+      <p class="mt-3 text-sm leading-relaxed text-ink-secondary">
+        Importa un backup previo: los recursos entran como copias nuevas con ids del cliente.
+      </p>
+      <div class="mt-4">
+        <label class="btn" for="import-backup">
+          <app-icon name="upload" [size]="16" />
+          Importar JSON
+          <input
+            id="import-backup"
+            class="sr-only"
+            type="file"
+            accept=".json,application/json"
+            [disabled]="busy()"
+            (change)="importBackup($event)"
+          />
+        </label>
+      </div>
+    </section>
+
+    @if (progress(); as value) {
+      <p class="hint mt-3 font-mono" role="status">Importando… {{ value }}</p>
+    }
+    @if (notice(); as message) {
+      <p class="mt-3 text-sm text-success" role="status">{{ message }}</p>
+    }
+    @if (error(); as message) {
+      <p class="form-error mt-3" role="alert">{{ message }}</p>
+    }
+  }
+</section>

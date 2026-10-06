@@ -1,5 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting, type TestRequest } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  type TestRequest,
+} from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { Envelope, SessionResponse } from '../../shared/models/auth.models';
@@ -7,7 +11,13 @@ import type { CreateSecretRequest, Secret, Vault } from '../../shared/models/vau
 import type { BackupFile } from '../backup/backup';
 import { Auth } from '../auth/auth';
 import { bytesToBase64 } from '../crypto/base64';
-import { CryptoError, VAULT_KEY_AAD, buildAad, decryptEnvelope, encryptEnvelope } from '../crypto/envelope';
+import {
+  CryptoError,
+  VAULT_KEY_AAD,
+  buildAad,
+  decryptEnvelope,
+  encryptEnvelope,
+} from '../crypto/envelope';
 import { MasterKey } from '../crypto/master-key';
 import { VaultState } from './vault-state';
 
@@ -38,7 +48,12 @@ describe('VaultState', () => {
     vaultKey = await importAes(vaultKeyBytes);
     session = {
       email: 'demo@example.com',
-      encKdf: { salt: bytesToBase64(crypto.getRandomValues(new Uint8Array(16))), memory: 65536, time: 3, threads: 1 },
+      encKdf: {
+        salt: bytesToBase64(crypto.getRandomValues(new Uint8Array(16))),
+        memory: 65536,
+        time: 3,
+        threads: 1,
+      },
       wrappedVaultKey: await wrapVaultKey(vaultKeyBytes, masterKeyBytes),
     };
 
@@ -61,7 +76,11 @@ describe('VaultState', () => {
   afterEach(() => http.verify());
 
   it('unlock desenvuelve la Vault Key y deja el listado descifrado', async () => {
-    const encryptedName = await encryptEnvelope('Trabajo', vaultKey, buildAad(VAULT_ID, 'vault_name', VAULT_ID));
+    const encryptedName = await encryptEnvelope(
+      'Trabajo',
+      vaultKey,
+      buildAad(VAULT_ID, 'vault_name', VAULT_ID),
+    );
 
     const pending = state.unlock('master-password');
     (await nextRequest('/api/vaults')).flush([vaultFixture(encryptedName)]);
@@ -69,7 +88,9 @@ describe('VaultState', () => {
 
     expect(derive).toHaveBeenCalledWith('master-password', session.encKdf);
     expect(state.status()).toBe('unlocked');
-    expect(state.vaults()).toEqual([{ id: VAULT_ID, name: 'Trabajo', createdAt: STAMP, updatedAt: STAMP }]);
+    expect(state.vaults()).toEqual([
+      { id: VAULT_ID, name: 'Trabajo', createdAt: STAMP, updatedAt: STAMP },
+    ]);
   });
 
   it('unlock con una Master Key equivocada no desbloquea ni pide listados', async () => {
@@ -98,10 +119,16 @@ describe('VaultState', () => {
     const body = req.request.body as CreateSecretRequest;
 
     expect(body.id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(await decryptEnvelope(body.encryptedTitle, vaultKey, buildAad(body.id, 'title', VAULT_ID))).toBe('GitHub');
-    expect(await decryptEnvelope(body.encryptedPayload, vaultKey, buildAad(body.id, 'payload', VAULT_ID))).toBe(
-      JSON.stringify(draft.payload),
-    );
+    expect(
+      await decryptEnvelope(body.encryptedTitle, vaultKey, buildAad(body.id, 'title', VAULT_ID)),
+    ).toBe('GitHub');
+    expect(
+      await decryptEnvelope(
+        body.encryptedPayload,
+        vaultKey,
+        buildAad(body.id, 'payload', VAULT_ID),
+      ),
+    ).toBe(JSON.stringify(draft.payload));
     // El título no se puede leer sellado a otro registro (ADR-012)
     await expect(
       decryptEnvelope(body.encryptedTitle, vaultKey, buildAad('otro-id', 'title', VAULT_ID)),
@@ -133,6 +160,39 @@ describe('VaultState', () => {
     http.expectNone('/api/vaults');
   });
 
+  it('loadStats recuenta por vault con metadata y el lock los limpia', async () => {
+    await unlockWithVault('Trabajo');
+
+    const pending = state.loadStats();
+    (await nextRequest(`/api/folders?vaultId=${VAULT_ID}`)).flush([
+      {
+        id: '33333333-4444-4555-8666-777777777777',
+        vaultId: VAULT_ID,
+        encryptedName: { v: 1, alg: 'A256GCM', iv: '', ct: '' },
+        createdAt: STAMP,
+        updatedAt: STAMP,
+      },
+    ]);
+    (await nextRequest(`/api/secrets?vaultId=${VAULT_ID}`)).flush([
+      secretFixture({
+        id: '22222222-3333-4444-8555-666666666666',
+        vaultId: VAULT_ID,
+        folderId: null,
+        type: 'password',
+        favorite: false,
+        encryptedTitle: { v: 1, alg: 'A256GCM', iv: '', ct: '' },
+        encryptedPayload: { v: 1, alg: 'A256GCM', iv: '', ct: '' },
+      }),
+    ]);
+    await pending;
+
+    // Solo metadata: ningún descifrado de los recuentos
+    expect(state.stats()).toEqual({ [VAULT_ID]: { secrets: 1, folders: 1 } });
+
+    state.lock();
+    expect(state.stats()).toEqual({});
+  });
+
   it('la pérdida de sesión bloquea el vault automáticamente', async () => {
     await unlockWithVault('Trabajo');
 
@@ -151,7 +211,11 @@ describe('VaultState', () => {
     expect(createReq.request.method).toBe('POST');
     const folderBody = createReq.request.body as { id: string; encryptedName: Envelope };
     expect(
-      await decryptEnvelope(folderBody.encryptedName, vaultKey, buildAad(folderBody.id, 'folder_name', VAULT_ID)),
+      await decryptEnvelope(
+        folderBody.encryptedName,
+        vaultKey,
+        buildAad(folderBody.id, 'folder_name', VAULT_ID),
+      ),
     ).toBe('Bóveda');
 
     const folder = {
@@ -202,7 +266,11 @@ describe('VaultState', () => {
     const folder = {
       id: folderId,
       vaultId: VAULT_ID,
-      encryptedName: await encryptEnvelope('Bancos', vaultKey, buildAad(folderId, 'folder_name', VAULT_ID)),
+      encryptedName: await encryptEnvelope(
+        'Bancos',
+        vaultKey,
+        buildAad(folderId, 'folder_name', VAULT_ID),
+      ),
       createdAt: STAMP,
       updatedAt: STAMP,
     };
@@ -212,7 +280,11 @@ describe('VaultState', () => {
       folderId,
       type: 'password',
       favorite: true,
-      encryptedTitle: await encryptEnvelope('Banco', vaultKey, buildAad(secretId, 'title', VAULT_ID)),
+      encryptedTitle: await encryptEnvelope(
+        'Banco',
+        vaultKey,
+        buildAad(secretId, 'title', VAULT_ID),
+      ),
       encryptedPayload: await encryptEnvelope(
         JSON.stringify({ username: 'ana', password: 's3cret', notes: '' }),
         vaultKey,
@@ -290,7 +362,12 @@ describe('VaultState', () => {
     expect(vaultBody.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(vaultBody.id).not.toBe(VAULT_ID);
     const newVaultId = vaultBody.id;
-    const newVault: Vault = { id: newVaultId, encryptedName: vaultBody.encryptedName, createdAt: STAMP, updatedAt: STAMP };
+    const newVault: Vault = {
+      id: newVaultId,
+      encryptedName: vaultBody.encryptedName,
+      createdAt: STAMP,
+      updatedAt: STAMP,
+    };
     vaultReq.flush(newVault);
 
     // 2) Carpeta nueva: su id debe diferir del id original exportado
@@ -312,14 +389,26 @@ describe('VaultState', () => {
     const firstBody = firstReq.request.body as CreateSecretRequest;
     expect(firstBody.folderId).toBe(newFolder.id);
     expect(
-      await decryptEnvelope(firstBody.encryptedTitle, vaultKey, buildAad(firstBody.id, 'title', newVaultId)),
+      await decryptEnvelope(
+        firstBody.encryptedTitle,
+        vaultKey,
+        buildAad(firstBody.id, 'title', newVaultId),
+      ),
     ).toBe('Banco');
     expect(
-      await decryptEnvelope(firstBody.encryptedPayload, vaultKey, buildAad(firstBody.id, 'payload', newVaultId)),
+      await decryptEnvelope(
+        firstBody.encryptedPayload,
+        vaultKey,
+        buildAad(firstBody.id, 'payload', newVaultId),
+      ),
     ).toBe(JSON.stringify({ username: 'ana', password: 's3cret', notes: '' }));
     // El AAD del vault original ya no sirve (ADR-012/015: recursos nuevos)
     await expect(
-      decryptEnvelope(firstBody.encryptedTitle, vaultKey, buildAad(firstBody.id, 'title', VAULT_ID)),
+      decryptEnvelope(
+        firstBody.encryptedTitle,
+        vaultKey,
+        buildAad(firstBody.id, 'title', VAULT_ID),
+      ),
     ).rejects.toBeInstanceOf(CryptoError);
     firstReq.flush(secretFixture(firstBody));
 
@@ -328,7 +417,11 @@ describe('VaultState', () => {
     const secondBody = secondReq.request.body as CreateSecretRequest;
     expect(secondBody.folderId).toBeNull();
     expect(
-      await decryptEnvelope(secondBody.encryptedPayload, vaultKey, buildAad(secondBody.id, 'payload', newVaultId)),
+      await decryptEnvelope(
+        secondBody.encryptedPayload,
+        vaultKey,
+        buildAad(secondBody.id, 'payload', newVaultId),
+      ),
     ).toBe(JSON.stringify({ notes: '1234#' }));
     secondReq.flush(secretFixture(secondBody));
 
@@ -336,7 +429,16 @@ describe('VaultState', () => {
     const listReq = await nextRequest('/api/vaults');
     expect(listReq.request.method).toBe('GET');
     listReq.flush([
-      { id: VAULT_ID, encryptedName: await encryptEnvelope('Trabajo', vaultKey, buildAad(VAULT_ID, 'vault_name', VAULT_ID)), createdAt: STAMP, updatedAt: STAMP },
+      {
+        id: VAULT_ID,
+        encryptedName: await encryptEnvelope(
+          'Trabajo',
+          vaultKey,
+          buildAad(VAULT_ID, 'vault_name', VAULT_ID),
+        ),
+        createdAt: STAMP,
+        updatedAt: STAMP,
+      },
       newVault,
     ]);
 
@@ -366,7 +468,11 @@ describe('VaultState', () => {
 
   /** Unlock completo con un vault cifrado ya en el listado. */
   async function unlockWithVault(name: string): Promise<void> {
-    const encryptedName = await encryptEnvelope(name, vaultKey, buildAad(VAULT_ID, 'vault_name', VAULT_ID));
+    const encryptedName = await encryptEnvelope(
+      name,
+      vaultKey,
+      buildAad(VAULT_ID, 'vault_name', VAULT_ID),
+    );
     const pending = state.unlock('master-password');
     (await nextRequest('/api/vaults')).flush([vaultFixture(encryptedName)]);
     await pending;
@@ -382,7 +488,10 @@ describe('VaultState', () => {
 });
 
 async function importAes(raw: Uint8Array): Promise<CryptoKey> {
-  return crypto.subtle.importKey('raw', raw.slice().buffer as ArrayBuffer, 'AES-GCM', false, ['encrypt', 'decrypt']);
+  return crypto.subtle.importKey('raw', raw.slice().buffer as ArrayBuffer, 'AES-GCM', false, [
+    'encrypt',
+    'decrypt',
+  ]);
 }
 
 /** Envuelve la Vault Key como hace el backend (misma fórmula, ADR-012). */

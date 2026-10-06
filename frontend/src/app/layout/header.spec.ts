@@ -8,8 +8,8 @@ import { Header } from './header';
 
 /**
  * Topbar (§14) y lock state (§19.3): marca, tema, bloqueo manual y
- * salida. El enlace a /audit lo lleva el sidebar (ADR-016.5) y se
- * prueba allí.
+ * salida. El enlace a la auditoría lo lleva el sidebar (ADR-016.5) y
+ * se prueba allí.
  */
 describe('Header', () => {
   let authStatus: ReturnType<typeof signal<'authenticated' | 'anonymous'>>;

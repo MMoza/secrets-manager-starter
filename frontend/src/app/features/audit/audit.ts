@@ -3,22 +3,15 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuditApi } from '../../core/audit/audit-api';
 import { errorMessage } from '../../core/http/error-message';
+import { EVENT_LABELS } from '../../shared/audit-events';
 import type { AuditEvent, AuditLogItem } from '../../shared/models/audit.models';
 import { Icon } from '../../shared/ui/icon';
 
 /** Eventos por página: el contrato admite hasta 100 (ADR-016). */
 const PAGE_SIZE = 20;
 
-const EVENT_LABELS: Record<AuditEvent, string> = {
-  LoginSucceeded: 'Inicio de sesión correcto',
-  LoginFailed: 'Inicio de sesión fallido',
-  SecretCreated: 'Secreto creado',
-  SecretUpdated: 'Secreto actualizado',
-  SecretDeleted: 'Secreto eliminado',
-};
-
 /**
- * Ruta /audit (ADR-016.5): tabla con fecha, evento en español,
+ * Ruta /app/tools/audit (ADR-016.5): tabla con fecha, evento en español,
  * recurso e IP, y paginación sobre GET /api/audit. Solo metadata —
  * aquí no se descifra nada, por eso es visible con la sesión abierta
  * aunque el vault esté bloqueado.

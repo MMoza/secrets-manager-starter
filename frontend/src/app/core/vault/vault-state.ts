@@ -21,6 +21,9 @@ import { VaultApi } from './vault-api';
 /** Estado del vault según lo que ve la UI (signals, ADR-007). */
 export type VaultStatus = 'locked' | 'unlocked';
 
+/** Recuentos por vault (UX §5): secretos y carpetas sin descifrar. */
+export type VaultStats = { secrets: number; folders: number };
+
 /**
  * Estado y operaciones del vault en cliente. La Vault Key y los datos
  * descifrados viven solo en memoria: bloquear (manual o por inactividad,
@@ -43,6 +46,9 @@ export class VaultState {
   readonly activeVault = signal<VaultView | null>(null);
   readonly folders = signal<FolderView[]>([]);
   readonly secrets = signal<SecretView[]>([]);
+
+  /** Conteos por vault id; vacíos hasta llamar a `loadStats` o al bloquear. */
+  readonly stats = signal<Record<string, VaultStats>>({});
 
   constructor() {
     // La pérdida de sesión limpia el vault: nada sensible sobrevive a
@@ -83,6 +89,7 @@ export class VaultState {
     this.activeVault.set(null);
     this.folders.set([]);
     this.secrets.set([]);
+    this.stats.set({});
   }
 
   async loadVaults(): Promise<void> {
@@ -90,9 +97,35 @@ export class VaultState {
     this.vaults.set(await Promise.all(list.map((vault) => this.decryptVault(vault))));
   }
 
+  /**
+   * Recuenta secretos y carpetas de cada vault leyendo solo metadata
+   * (UX §5: los recuentos no necesitan descifrar nada). Son datos
+   * cosméticos: si algo falla se conservan los anteriores.
+   */
+  async loadStats(): Promise<void> {
+    try {
+      const entries = await Promise.all(
+        this.vaults().map(async (vault) => {
+          const [folders, secrets] = await Promise.all([
+            firstValueFrom(this.api.listFolders(vault.id)),
+            firstValueFrom(this.api.listSecrets(vault.id)),
+          ]);
+          return [vault.id, { secrets: secrets.length, folders: folders.length }] as const;
+        }),
+      );
+      this.stats.set(Object.fromEntries(entries));
+    } catch {
+      /* Sin red no hay recuentos: la lista de vaults sigue siendo útil. */
+    }
+  }
+
   async createVault(name: string): Promise<void> {
     const id = crypto.randomUUID();
-    const encryptedName = await encryptEnvelope(name, this.requireKey(), buildAad(id, 'vault_name', id));
+    const encryptedName = await encryptEnvelope(
+      name,
+      this.requireKey(),
+      buildAad(id, 'vault_name', id),
+    );
     await firstValueFrom(this.api.createVault({ id, encryptedName }));
     await this.loadVaults();
   }
@@ -104,7 +137,8 @@ export class VaultState {
    */
   async openVault(vaultId: string): Promise<void> {
     const known = this.vaults().find((vault) => vault.id === vaultId);
-    const vault = known ?? (await this.decryptVault(await firstValueFrom(this.api.getVault(vaultId))));
+    const vault =
+      known ?? (await this.decryptVault(await firstValueFrom(this.api.getVault(vaultId))));
     const [folders, secrets] = await Promise.all([
       firstValueFrom(this.api.listFolders(vaultId)),
       firstValueFrom(this.api.listSecrets(vaultId)),
@@ -171,7 +205,11 @@ export class VaultState {
 
   async createFolder(vaultId: string, name: string): Promise<void> {
     const id = crypto.randomUUID();
-    const encryptedName = await encryptEnvelope(name, this.requireKey(), buildAad(id, 'folder_name', vaultId));
+    const encryptedName = await encryptEnvelope(
+      name,
+      this.requireKey(),
+      buildAad(id, 'folder_name', vaultId),
+    );
     await firstValueFrom(this.api.createFolder({ id, vaultId, encryptedName }));
     await this.refreshFolders(vaultId);
   }
@@ -182,7 +220,11 @@ export class VaultState {
       throw new Error('La carpeta ya no está en este vault');
     }
 
-    const encryptedName = await encryptEnvelope(name, this.requireKey(), buildAad(folderId, 'folder_name', folder.vaultId));
+    const encryptedName = await encryptEnvelope(
+      name,
+      this.requireKey(),
+      buildAad(folderId, 'folder_name', folder.vaultId),
+    );
     await firstValueFrom(this.api.renameFolder(folderId, { encryptedName }));
     await this.refreshFolders(folder.vaultId);
   }
@@ -213,7 +255,12 @@ export class VaultState {
 
       vaults.push({
         name: vault.name,
-        folders: await Promise.all(folders.map(async (folder) => ({ id: folder.id, name: (await this.decryptFolder(folder)).name }))),
+        folders: await Promise.all(
+          folders.map(async (folder) => ({
+            id: folder.id,
+            name: (await this.decryptFolder(folder)).name,
+          })),
+        ),
         secrets: await Promise.all(
           secrets.map(async (secret) => {
             const view = await this.decryptSecret(secret);
@@ -258,7 +305,11 @@ export class VaultState {
       await firstValueFrom(
         this.api.createVault({
           id: vaultId,
-          encryptedName: await encryptEnvelope(item.name, key, buildAad(vaultId, 'vault_name', vaultId)),
+          encryptedName: await encryptEnvelope(
+            item.name,
+            key,
+            buildAad(vaultId, 'vault_name', vaultId),
+          ),
         }),
       );
       tick();
@@ -270,7 +321,11 @@ export class VaultState {
           this.api.createFolder({
             id,
             vaultId,
-            encryptedName: await encryptEnvelope(folder.name, key, buildAad(id, 'folder_name', vaultId)),
+            encryptedName: await encryptEnvelope(
+              folder.name,
+              key,
+              buildAad(id, 'folder_name', vaultId),
+            ),
           }),
         );
         folderIds.set(folder.id, id);
@@ -336,12 +391,20 @@ export class VaultState {
   }
 
   private async decryptVault(vault: Vault): Promise<VaultView> {
-    const name = await decryptEnvelope(vault.encryptedName, this.requireKey(), buildAad(vault.id, 'vault_name', vault.id));
+    const name = await decryptEnvelope(
+      vault.encryptedName,
+      this.requireKey(),
+      buildAad(vault.id, 'vault_name', vault.id),
+    );
     return { id: vault.id, name, createdAt: vault.createdAt, updatedAt: vault.updatedAt };
   }
 
   private async decryptFolder(folder: Folder): Promise<FolderView> {
-    const name = await decryptEnvelope(folder.encryptedName, this.requireKey(), buildAad(folder.id, 'folder_name', folder.vaultId));
+    const name = await decryptEnvelope(
+      folder.encryptedName,
+      this.requireKey(),
+      buildAad(folder.id, 'folder_name', folder.vaultId),
+    );
     return { id: folder.id, vaultId: folder.vaultId, name };
   }
 

@@ -1,6 +1,6 @@
 <section class="mx-auto w-full max-w-[56rem]">
   <header class="mb-6">
-    <h1 class="page-title">Tus vaults</h1>
+    <h1 class="page-title">Vaults</h1>
     @if (vault.status() === 'locked') {
       <p class="mt-1.5 text-sm leading-relaxed text-ink-secondary">
         La Master Password vive solo en esta pestaña: al recargar o al pasar 15 minutos sin
@@ -77,6 +77,9 @@
                 <span class="block truncate text-sm font-semibold text-ink">
                   {{ item.name }}
                 </span>
+                <span class="mt-0.5 block text-xs text-ink-muted">
+                  {{ statsLabel(item.id) }}
+                </span>
                 <span class="mt-0.5 block font-mono text-xs text-ink-muted">
                   Actualizado {{ item.updatedAt | date: 'dd/MM/yyyy HH:mm' }}
                 </span>
@@ -87,68 +90,5 @@
         }
       </ul>
     }
-
-    <section class="card mt-8" aria-labelledby="backup-title">
-      <div class="flex items-center gap-2">
-        <span
-          class="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-background-secondary text-ink-secondary"
-        >
-          <app-icon name="braces" [size]="16" />
-        </span>
-        <h2 id="backup-title" class="text-base font-semibold text-ink">Backup</h2>
-      </div>
-
-      <p class="mt-3 text-sm leading-relaxed text-ink-secondary">
-        Exporta todos los vaults como JSON <strong>descifrado</strong> o restaura un backup previo.
-        Importar crea vaults, carpetas y secretos nuevos: nunca fusiona ni sustituye los actuales.
-      </p>
-
-      <p
-        class="mt-3 flex items-start gap-2 rounded-lg border border-line bg-background-secondary px-3 py-2.5 text-sm leading-relaxed text-ink-secondary"
-        role="note"
-      >
-        <app-icon name="triangle-alert" [size]="16" class="mt-0.5 shrink-0 text-warning" />
-        <span>
-          El archivo exportado contiene todos tus secretos en claro. Guárdalo con cuidado y bórralo
-          cuando hayas terminado de restaurarlo.
-        </span>
-      </p>
-
-      <div class="mt-4 flex flex-wrap gap-2">
-        <button
-          id="export-backup"
-          type="button"
-          class="btn btn-primary"
-          [disabled]="backupBusy()"
-          [attr.aria-busy]="backupBusy()"
-          (click)="exportBackup()"
-        >
-          <app-icon name="download" [size]="16" />
-          Exportar JSON
-        </button>
-        <label class="btn" for="import-backup">
-          <app-icon name="upload" [size]="16" />
-          Importar JSON
-          <input
-            id="import-backup"
-            class="sr-only"
-            type="file"
-            accept=".json,application/json"
-            [disabled]="backupBusy()"
-            (change)="importBackup($event)"
-          />
-        </label>
-      </div>
-
-      @if (backupProgress(); as progress) {
-        <p class="hint mt-3 font-mono" role="status">Importando… {{ progress }}</p>
-      }
-      @if (backupNotice(); as notice) {
-        <p class="mt-3 text-sm text-success" role="status">{{ notice }}</p>
-      }
-      @if (backupError(); as message) {
-        <p class="form-error mt-3" role="alert">{{ message }}</p>
-      }
-    </section>
   }
 </section>
