@@ -77,6 +77,11 @@ export interface UpdateSecretRequest extends Omit<CreateSecretRequest, 'id'> {}
  * por tipo — password → username/password/notes; api_key, credential y
  * env_var → identifier/secret/notes; secure_note → notes. El servidor
  * solo ve el ciphertext opaco.
+ *
+ * `totp` lo añade ADR-015 (enmienda de ADR-013): opcional en las tres
+ * formas, guarda el secreto base32 normalizado o, si la URI otpauth
+ * traía parámetros no por defecto, la URI normalizada. Ausente = sin
+ * TOTP.
  */
 export interface SecretPayload {
   username?: string;
@@ -84,6 +89,7 @@ export interface SecretPayload {
   identifier?: string;
   secret?: string;
   notes?: string;
+  totp?: string;
 }
 
 /** Vault ya descifrado, en memoria. */

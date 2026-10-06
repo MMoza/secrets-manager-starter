@@ -7,6 +7,7 @@ import {
   generatePassword,
 } from '../../../core/generator/generate-password';
 import { errorMessage } from '../../../core/http/error-message';
+import { generateTotp, parseTotpValue, serializeTotp, totpRemaining, verifyTotp } from '../../../core/totp/totp';
 import { VaultState } from '../../../core/vault/vault-state';
 import type { SecretDraft, SecretPayload, SecretType, SecretView } from '../../../shared/models/vault.models';
 import { SECRET_TYPES } from '../../../shared/vault-types';
@@ -17,7 +18,9 @@ import { SECRET_TYPES } from '../../../shared/vault-types';
  * AES-256-GCM; el servidor solo ve el envelope. El botón de eliminar
  * pide confirmación explícita (DOMAIN regla 6). El generador de
  * contraseñas (ADR-015) vive dentro del campo de contraseña: todo local,
- * con crypto.getRandomValues.
+ * con crypto.getRandomValues. Los códigos TOTP (ADR-015) se muestran y
+ * verifican solo aquí: el secreto va como campo opcional `totp` dentro
+ * del payload cifrado y jamás sale del navegador.
  */
 @Component({
   selector: 'app-secret-editor',
@@ -63,6 +66,20 @@ export class SecretEditor {
       this.genLength() <= MAX_PASSWORD_LENGTH,
   );
 
+  // TOTP (ADR-015): el valor que viaja en el payload — base32 suelto o
+  // URI otpauth normalizada (string mixto) — y el estado de la UI, que
+  // nunca persiste: lo que se pega, el código de la cuenta atrás y el
+  // veredicto de «Verificar» son feedback de UI, no datos
+  protected readonly totpValue = signal('');
+  protected readonly totpInput = signal('');
+  protected readonly totpError = signal<string | null>(null);
+  protected readonly totpCode = signal('');
+  protected readonly totpCountdown = signal(0);
+  protected readonly totpVerifyInput = signal('');
+  protected readonly totpVerdict = signal<'ok' | 'bad' | null>(null);
+  /** Contador del periodo mostrado: regenera el código solo al cambiar. */
+  private totpCounter = -1;
+
   protected readonly form = new FormGroup({
     title: new FormControl('', {
       nonNullable: true,
@@ -85,6 +102,7 @@ export class SecretEditor {
       this.reveal.set(false);
       this.passwordRequired.set(false);
       this.error.set(null);
+      this.resetTotpUi(secret?.payload.totp ?? '');
       this.form.reset({
         title: secret?.title ?? '',
         favorite: secret?.favorite ?? false,
@@ -95,6 +113,21 @@ export class SecretEditor {
         secretValue: secret?.payload.secret ?? '',
         notes: secret?.payload.notes ?? '',
       });
+    });
+
+    // Código + cuenta atrás de 1 s mientras haya TOTP configurado
+    effect((onCleanup) => {
+      const value = this.totpValue();
+      if (!value) {
+        this.totpCode.set('');
+        this.totpCountdown.set(0);
+        this.totpCounter = -1;
+        return;
+      }
+
+      void this.refreshTotp(value);
+      const timer = setInterval(() => void this.refreshTotp(value), 1000);
+      onCleanup(() => clearInterval(timer));
     });
   }
 
@@ -133,6 +166,74 @@ export class SecretEditor {
 
     await navigator.clipboard.writeText(value);
     this.copied.set(true);
+  }
+
+  protected onTotpInput(event: Event): void {
+    this.totpInput.set((event.target as HTMLInputElement).value);
+  }
+
+  protected onTotpVerifyInput(event: Event): void {
+    this.totpVerifyInput.set((event.target as HTMLInputElement).value);
+  }
+
+  /** Configure: valida lo pegado y guarda la forma normalizada en el payload. */
+  protected onTotpConfigure(): void {
+    try {
+      const settings = parseTotpValue(this.totpInput());
+      this.totpValue.set(serializeTotp(settings));
+      this.totpInput.set('');
+      this.totpError.set(null);
+      this.totpVerdict.set(null);
+      this.totpVerifyInput.set('');
+    } catch (error) {
+      this.totpError.set(error instanceof Error ? error.message : 'Secreto TOTP no válido.');
+    }
+  }
+
+  protected onTotpRemove(): void {
+    this.resetTotpUi('');
+  }
+
+  /** Verify: feedback de UI contra la ventana ±1; no se persiste nada. */
+  protected async onTotpVerify(): Promise<void> {
+    try {
+      const settings = parseTotpValue(this.totpValue());
+      this.totpVerdict.set((await verifyTotp(this.totpVerifyInput(), settings)) ? 'ok' : 'bad');
+    } catch {
+      this.totpVerdict.set('bad');
+    }
+  }
+
+  /** Cuenta atrás y código (solo se rehace el HMAC al cambiar de periodo). */
+  private async refreshTotp(value: string): Promise<void> {
+    try {
+      const settings = parseTotpValue(value);
+      this.totpCountdown.set(totpRemaining(settings.period));
+
+      const counter = Math.floor(Date.now() / 1000 / settings.period);
+      if (counter !== this.totpCounter) {
+        this.totpCounter = counter;
+        const code = await generateTotp(settings);
+        if (counter === this.totpCounter) {
+          this.totpCode.set(code);
+        }
+      }
+    } catch {
+      // Valor guardado irreconocible: se muestra vacío, no rompe nada
+      this.totpCode.set('');
+      this.totpCountdown.set(0);
+    }
+  }
+
+  private resetTotpUi(value: string): void {
+    this.totpValue.set(value);
+    this.totpInput.set('');
+    this.totpError.set(null);
+    this.totpCode.set('');
+    this.totpCountdown.set(0);
+    this.totpVerifyInput.set('');
+    this.totpVerdict.set(null);
+    this.totpCounter = -1;
   }
 
   protected async save(): Promise<void> {
@@ -207,13 +308,21 @@ export class SecretEditor {
     secretValue: string;
     notes: string;
   }): SecretPayload {
-    switch (this.type()) {
-      case 'password':
-        return { username: raw.username, password: raw.password, notes: raw.notes };
-      case 'secure_note':
-        return { notes: raw.notes };
-      default:
-        return { identifier: raw.identifier, secret: raw.secretValue, notes: raw.notes };
-    }
+    const base: SecretPayload = (() => {
+      switch (this.type()) {
+        case 'password':
+          return { username: raw.username, password: raw.password, notes: raw.notes };
+        case 'secure_note':
+          return { notes: raw.notes };
+        default:
+          return { identifier: raw.identifier, secret: raw.secretValue, notes: raw.notes };
+      }
+    })();
+
+    // Campo opcional `totp` (enmienda de ADR-015 en ADR-013): viaja
+    // dentro del ciphertext como el resto del payload
+    const totp = this.totpValue();
+
+    return totp ? { ...base, totp } : base;
   }
 }

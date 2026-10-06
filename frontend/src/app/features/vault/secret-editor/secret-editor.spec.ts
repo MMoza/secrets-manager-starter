@@ -167,6 +167,106 @@ describe('SecretEditor', () => {
     expect(fixture.nativeElement.textContent).toContain('Copiado al portapapeles');
   });
 
+  it('activa TOTP con un secreto base32, muestra el código y lo guarda en el payload', async () => {
+    const fixture = create();
+    setInput(fixture, '#secret-title', 'Banco');
+    setInput(fixture, '#secret-password', 'contraseña123');
+    setInput(fixture, '#totp-setup', ' jbsw y3dp ehpk 3pxp ');
+    click(fixture, '#totp-configure');
+
+    const code = await currentCode(fixture);
+    expect(code).toMatch(/^\d{6}$/);
+    expect(fixture.nativeElement.querySelector('.totp-countdown').textContent).toMatch(
+      /Siguiente código en \d+ s/,
+    );
+
+    submit(fixture);
+    await vi.waitFor(() => expect(vault.createSecret).toHaveBeenCalled());
+    // Forma canónica: mayúsculas, sin espacios ni padding (ADR-015)
+    expect(vault.createSecret.mock.calls[0][1].payload.totp).toBe('JBSWY3DPEHPK3PXP');
+  });
+
+  it('una URI otpauth con parámetros no por defecto se guarda como URI normalizada', async () => {
+    const fixture = create();
+    setInput(fixture, '#secret-title', 'Servicio con 2FA');
+    setInput(fixture, '#secret-password', 'contraseña123');
+    setInput(
+      fixture,
+      '#totp-setup',
+      'otpauth://totp/ACME:ana@ejemplo.com?secret=jbswy3dpehpk3pxp&issuer=ACME&digits=8&period=60&algorithm=SHA256',
+    );
+    click(fixture, '#totp-configure');
+    submit(fixture);
+
+    await vi.waitFor(() => expect(vault.createSecret).toHaveBeenCalled());
+    // issuer/label se descartan: el título del secreto ya etiqueta
+    expect(vault.createSecret.mock.calls[0][1].payload.totp).toBe(
+      'otpauth://totp/?secret=JBSWY3DPEHPK3PXP&digits=8&period=60&algorithm=SHA256',
+    );
+  });
+
+  it('Verificar feedbacka en la UI el código actual sin persistir nada', async () => {
+    const fixture = create();
+    setInput(fixture, '#secret-title', 'Verificación');
+    setInput(fixture, '#secret-password', 'contraseña123');
+    setInput(fixture, '#totp-setup', 'JBSWY3DPEHPK3PXP');
+    click(fixture, '#totp-configure');
+
+    const code = await currentCode(fixture);
+
+    setInput(fixture, '#totp-verify', code);
+    click(fixture, '#totp-verify-button');
+    await waitForText(fixture, 'El código es correcto.');
+
+    const wrong = code === '000000' ? '111111' : '000000';
+    setInput(fixture, '#totp-verify', wrong);
+    click(fixture, '#totp-verify-button');
+    await waitForText(fixture, 'Código incorrecto o caducado.');
+
+    // El veredicto no forma parte del payload: solo se guarda el secreto
+    submit(fixture);
+    await vi.waitFor(() => expect(vault.createSecret).toHaveBeenCalled());
+    expect(vault.createSecret.mock.calls[0][1].payload.totp).toBe('JBSWY3DPEHPK3PXP');
+    expect(vault.createSecret.mock.calls[0][1].payload.verdict).toBeUndefined();
+  });
+
+  it('un secreto inválido muestra el error y no activa TOTP', () => {
+    const fixture = create();
+    setInput(fixture, '#totp-setup', '¡esto no es base32!');
+    click(fixture, '#totp-configure');
+
+    expect(errorText(fixture)).toContain('base32 inválido');
+    expect(fixture.nativeElement.querySelector('.totp-code')).toBeNull();
+  });
+
+  it('al editar el TOTP se muestra y «Quitar» lo elimina del payload', async () => {
+    const secret: SecretView = {
+      id: SECRET_ID,
+      vaultId: VAULT_ID,
+      folderId: null,
+      type: 'password',
+      favorite: false,
+      title: 'Banco',
+      payload: { username: 'ana', password: 'p@ss', notes: '', totp: 'JBSWY3DPEHPK3PXP' },
+      createdAt: '2026-10-06T10:00:00+00:00',
+      updatedAt: '2026-10-06T10:00:00+00:00',
+    };
+    const fixture = create(secret);
+
+    expect(await currentCode(fixture)).toMatch(/^\d{6}$/);
+
+    submit(fixture);
+    await vi.waitFor(() => expect(vault.updateSecret).toHaveBeenCalled());
+    expect(vault.updateSecret.mock.calls[0][1].payload.totp).toBe('JBSWY3DPEHPK3PXP');
+
+    click(fixture, '#totp-remove');
+    expect(fixture.nativeElement.querySelector('.totp-code')).toBeNull();
+
+    submit(fixture);
+    await vi.waitFor(() => expect(vault.updateSecret).toHaveBeenCalledTimes(2));
+    expect(vault.updateSecret.mock.calls[1][1].payload.totp).toBeUndefined();
+  });
+
   function create(secret: SecretView | null = null): ComponentFixture<SecretEditor> {
     const fixture = TestBed.createComponent(SecretEditor);
     fixture.componentRef.setInput('vaultId', VAULT_ID);
@@ -209,6 +309,24 @@ describe('SecretEditor', () => {
 
   function errorText(fixture: ComponentFixture<SecretEditor>): string {
     return [...fixture.nativeElement.querySelectorAll('.field-error')].map((node) => node.textContent).join(' ');
+  }
+
+  /** Espera a que el HMAC (Web Crypto) llegue y devuelve el código mostrado. */
+  function currentCode(fixture: ComponentFixture<SecretEditor>): Promise<string> {
+    return vi.waitFor(() => {
+      fixture.detectChanges();
+      const code: string = fixture.nativeElement.querySelector('.totp-code').textContent.trim();
+      expect(code).toMatch(/^\d{6}$/);
+      return code;
+    });
+  }
+
+  /** Repinta hasta que el DOM contenga el texto (las acciones son async). */
+  function waitForText(fixture: ComponentFixture<SecretEditor>, text: string): Promise<void> {
+    return vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain(text);
+    });
   }
 
   /** Deja pasar los microtareas de los mocks resueltos. */
