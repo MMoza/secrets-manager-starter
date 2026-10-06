@@ -431,6 +431,52 @@ DOMAIN regla 7 («auditar sin registrar el contenido secreto»), el caso `View A
 - Si el INSERT de auditoría falla en sync, la request falla (fail-loud); en transporte async el reintento lo cubre.
 - Los intentos de login con email inexistente quedan como filas anónimas visibles solo en BD: es la consecuencia directa del diseño de MODEL.md.
 
+## ADR-017 — Arquitectura de navegación y UX
+
+### Estado
+
+Accepted (2026-10-06)
+
+### Contexto
+
+Phase 7.5 dejó el lenguaje visual (`DESIGN-SYSTEM.md`), pero la navegación seguía siendo la de ADR-013: dos rutas sueltas (`/dashboard`, `/vault/:id`) con sidebar de salida rápida. Cada feature nueva habría tenido que inventar su hueco. El usuario definió la arquitectura completa en **`UX.md`** (raíz), que pasa a ser la fuente de verdad de la información: tres niveles (aplicación · vault · secreto), separación de global vs. contextual y reglas §25 para decidir si una feature merece ruta, acción o nada. Decisiones de detalle preguntadas y respondidas antes de implementar: alcance §28 completo con lo que existe hoy, etiquetas en español, detalle de secreto con pantalla propia, Tags omitidos hasta que existan, drawer en móvil (sin bottom-nav) y `UX.md` + este ADR como registro.
+
+### Decisión
+
+1. **`UX.md` en la raíz** como documento fuente (hermano de `DESIGN-SYSTEM.md`): rutas objetivo §26, jerarquía §24 y reglas §25. Este ADR solo fija lo que cambia en el código.
+2. **Application Shell único para el área autenticada**: topbar + sidebar con grupos — Resumen (`/app`), Vaults (`/app/vaults`), Herramientas (Generador · Auditoría · Backups) y Cuenta (Seguridad · Ajustes). Las páginas públicas (`/login`) no montan sidebar. En móvil, el mismo shell con drawer + scrim (UX §2 lo admite; la bottom-nav de §23 queda futura).
+3. **Mapa de rutas** (lazy, `authGuard` en todo lo autenticado):
+
+   ```text
+   /app                                Resumen (overview)
+   /app/vaults                         lista de vaults + crear
+   /app/vaults/:vaultId                contexto (tabs Secretos · Carpetas) → redirect a secrets
+     /secrets                          lista con buscador, carpeta y favoritos
+     /secrets/new                      editor (crear)
+     /secrets/:secretId                detalle (vista)
+     /secrets/:secretId/edit           editor (modificar)
+     /folders                          carpetas (crear, renombrar, eliminar)
+   /app/tools/password-generator       herramienta global
+   /app/tools/audit                    ADR-016.5
+   /app/tools/backups                  ADR-015.3
+   /app/security                       estado y política de seguridad
+   /app/settings                       ajustes (apariencia…)
+   ```
+
+   Rutas legacy → redirect: `/dashboard` → `/app`, `/vault/:id` → `/app/vaults`, `/audit` → `/app/tools/audit`; `''` y `**` → `/app`.
+4. **Etiquetas en español** en toda la navegación (coherente con la UI existente): «Resumen», «Herramientas», «Cuenta», «Seguridad», «Ajustes».
+5. **Sin funcionalidades ficticias** (UX §29.6): Tags no existen como modelo → ni pestaña ni ruta (la estructura queda preparada para añadirlos); Landing `/`, `/docs` y Register quedan fuera de esta tanda; búsqueda global (§22) y bottom-nav quedan futuras. El sidebar no lista destinos que no lleven a una pantalla real.
+6. **Detalle de secreto con vista + edición** (UX §8): `…/secrets/:secretId` es una pantalla de solo lectura con acciones Editar · Copiar · Mostrar · Eliminar; `…/edit` abre `<app-secret-editor>`; «Nuevo» vive en `…/secrets/new`. **Enmienda el punto 2 de ADR-013** («dos rutas con tres paneles»): desaparecen los tres paneles y `VaultPage`; carpetas, secretos y editor pasan a rutas hijas de `/app/vaults/:vaultId` con tabs contextuales, no una segunda sidebar.
+7. **Conteos sin descifrar**: los «X secretos · Y carpetas» de UX §5/§4 salen del metadata de `GET /vaults/:id/{secrets,folders}` (solo recuento, sin decrypt) vía `VaultState.loadStats()`; se limpian con el lock.
+
+### Consecuencias
+
+- `Dashboard` se parte en `VaultsList` (`/app/vaults`) y `Backups` (`/app/tools/backups`): el backup deja de convivir con la lista de vaults (UX §15).
+- Las URLs antiguas redirigen dentro del Router: ningún bookmark se rompe, y el historial no se reescribe.
+- Añadir una feature nueva exige antes decidir su nivel (global · vault · secreto) con las reglas de UX §25; si la respuesta no está clara, se actualiza `UX.md` primero y después se implementa.
+- El sidebar deja de hacer de atajo a cada vault individual: los vaults se alcanzan desde `/app/vaults` (UX §3).
+- La auditoría y el backup se vuelven herramientas globales, no atributos del dashboard: coinciden con su naturaleza (metadata del servidor y archivo en claro de toda la cuenta).
+
 ## Decisiones iniciales pendientes
 
 - ADR-006 — Sesiones / cookies / tokens (resuelto en ADR-002, punto 5)
