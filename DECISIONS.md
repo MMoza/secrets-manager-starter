@@ -368,6 +368,69 @@ Solo existe el formato v1 — no hay nada que migrar hoy. Se decide con el usuar
 - El KAT externo ancla la implementación de Web Crypto y nuestra serialización contra un tercero que no somos nosotros: si un día cambia la plataforma o el formato, falla un test, no la lectura de un vault real.
 - `CryptoError` diferenciados por causa dejan a la UI en condiciones de distinguir «datos alterados» de «actualiza la aplicación» si algún día quiere hacerlo.
 
+## ADR-015 — Generador de contraseñas, TOTP en el payload y backup JSON
+
+### Estado
+
+Accepted (2026-10-06)
+
+### Contexto
+
+Phase 7 (Advanced) trae tres features de cliente puro: `Generate Password`, `Configure TOTP` y `Verify TOTP` (DOMAIN §6) e `Import/export` (PLAN). El servidor sigue viendo envelopes opacos — ninguna toca el contrato. Tres preguntas de diseño resueltas con el usuario; TOTP enmienda las formas de payload de ADR-013, e import/export exige precisar que DOMAIN §7 sigue excluyendo la importación desde otros gestores.
+
+### Decisión
+
+1. **Generador de caracteres, 100% cliente** (función pura en `core/generator` + widget en el editor):
+   - `crypto.getRandomValues` con selección **sin sesgo de módulo** (rechazo de bytes ≥ 256 − (256 mod n)).
+   - Longitud configurable **4–128, por defecto 20**; clases `a-z`, `A-Z`, `0-9` y símbolos `!@#$%^&*()-_=+[]{}<>?/.,:;`, **todas activas por defecto**; opción «excluir ambiguos» (`0OoIl1|`) desactivada por defecto. Si no queda ninguna clase activa, no se genera (la UI deshabilita).
+   - Garantías: al menos un carácter de cada clase activa y todos los caracteres del conjunto elegido — testeable unidad a unidad.
+   - UI: en el campo `password` del editor, botones «Generar» (rellena el campo) y «Copiar»; la generación no sale del navegador.
+2. **TOTP (RFC 6238) como campo opcional `totp` en el payload** — *enmienda de ADR-013*: las tres formas de payload ganan `totp?: string` (secreto base32 normalizado). El servidor jamás lo valida ni lo ve.
+   - Se acepta pegar el secreto base32 o una URI `otpauth://` (se extrae `secret` y, si vienen, `digits`, `period` y `algorithm`; `issuer`/`label` se ignoran porque el título del secreto ya etiqueta). Defaults RFC: **6 dígitos, 30 s, SHA-1**, respetando los parámetros del URI (SHA-1/256/512 — Web Crypto los soporta).
+   - Generación cliente: HMAC sobre el contador `⌊unix/period⌋` truncado (HOTP RFC 4226) con base32 propio (RFC 4648 sin padding).
+   - **Configure** = pegar el secreto en el editor; **Verify** = introducir el código actual y la app lo comprueba contra ±1 ventana (desfase de reloj). La verificación es feedback de UI, no se persiste.
+   - Visualización solo en el editor (código actual + cuenta atrás de1 s). KAT con los **vectores del RFC 6238** descargados del RFC, no de memoria.
+3. **Backup JSON propio** (ni import de terceros):
+   - *Export*: desde el estado descifrado (exige unlock), `{format: 'secrets-manager-backup', v: 1, exportedAt, vaults:[…]}` con nombres, títulos y payloads **en claro** — advertencia explícita en la UI y descarga manual (`a[download]`).
+   - *Import*: lee el archivo, valida forma y versión (errores claros), y **crea recursos nuevos** (ids UUIDv4 del cliente) cifrando en cliente a través de los endpoints existentes. Sin merge: duplicar es el comportamiento esperado; un JSON con otra forma se rechaza.
+   - Límite razonable de tamaño (10 MB) y progreso «n de m». Ningún cambio de contrato: se usan las rutas de vaults/folders/secrets de Phase 5.
+
+### Consecuencias
+
+- ADR-013 queda enmendado sin romper nada: `totp` ausente = sin TOTP (payloads existentes siguen válidos).
+- El backup en claro es el artefacto más peligroso que puede generar el sistema: solo descarga manual, advertencia en la UI y recomendación de borrarlo tras restaurar.
+- El TOTP introduce dependencia del reloj del dispositivo en tests y en producción (confiar en la hora local es una consecuencia aceptada del formato).
+- Importar no migra ni fusiona: dos restauraciones = dos copias. La deduplicación queda fuera del MVP.
+
+## ADR-016 — Audit log de operaciones sensibles con Messenger
+
+### Estado
+
+Accepted (2026-10-06)
+
+### Contexto
+
+DOMAIN regla 7 («auditar sin registrar el contenido secreto»), el caso `View Audit Log` de DOMAIN §6 y SECURITY §7 (lista de eventos y de prohibidos) ya fijan **qué** se audita; MODEL.md diseñó la tabla `audit_log` en Phase 2 para implementarla aquí. Falta la mecánica: quién escribe, cómo se expone y cómo aprovecha el proyecto Messenger — elegido con el usuario como uso productivo, porque el audit es el único trabajo asíncrono real de la fase (sin él no hay colas en el MVP).
+
+### Decisión
+
+1. **Eventos exactamente los de SECURITY §7**: `LoginSucceeded`, `LoginFailed`, `SecretCreated`, `SecretUpdated`, `SecretDeleted` — enum PHP `AuditEventType` sobre la columna `event VARCHAR(64)` (patrón D3).
+2. **Esquema el de MODEL.md** (`audit_log`): `id` BIGINT AUTO_INCREMENT, `user_id` BIGINT NULL FK → user (CASCADE: borrar la cuenta borra su auditoría), `event`, `context` JSON — **solo** `{resourceType, resourceId}`, nunca títulos, payloads ni ciphertext (SECURITY §7 comprobado con test de regresión) —, `ip` VARCHAR(45) NULL, `created_at` DATETIME(6); índice `(user_id, created_at)`.
+   - `LoginFailed` con email de cuenta existente → `user_id`; con email desconocido → `user_id NULL` (fila anónima para investigación directa en BD: el endpoint del dueño no la muestra, tal y como quedó diseñado en MODEL.md).
+   - La IP se captura en el momento de publicar (en un worker async no hay `RequestStack`).
+3. **Escritura vía Messenger**: `composer require symfony/messenger` (receta Flex). Mensaje `AuditLogMessage` (DTO readonly: evento, userId, context, ip) publicado por un servicio `Audit`; handler `#[AsMessageHandler]` que persiste. Los eventos de login entran por `#[AsEventListener]` sobre `AuthenticationSuccessEvent` y `LoginFailureEvent` — verificado en vendor: los dispara `AuthenticatorManager`, así que sirven para nuestro `LoginAuthenticator` custom —; los de secretos, desde `SecretService`.
+   - Transportes: **sync en dev/test** (el handler corre en línea: sin worker, y un fallo se ve inmediato — fail-loud) y transporte **async por doctrine** preparado para producción con `messenger:consume audit` y reintentos; su activación queda ligada a ADR-009 (deploy).
+4. **`GET /api/audit`** (añadido al `openapi.yaml` con esta decisión): paginado con `page` (≥ 1, por defecto 1) y `pageSize` (1–100, por defecto 50) vía `MapQueryString` — rangos fuera de tabla → 422 —; respuesta `{items, page, pageSize, total}` con los eventos **del usuario autenticado** ordenados por `created_at` DESC, y 401 sin sesión. El `context` se devuelve (es no sensible por definición). MVP sin purga: se guarda todo (retirada futura si crece).
+5. **UI**: ruta `/audit` lazy (`features/audit`, estructura de ADR-007) con tabla — fecha, evento en español, IP, recurso — y paginación; enlace desde la cabecera.
+
+### Consecuencias
+
+- La regla 7 queda cumplida **y verificable**: test de regresión que crea un secreto con un título conocido y comprueba que la fila de auditoría no lo contiene.
+- Robar la sesión da acceso a «qué se hizo», nunca a «qué es»: el log solo lleva tipo, ids, IP y timestamps.
+- Dev/test sin proceso worker (sync en línea); producción exige desplegar `messenger:consume` — apunta a ADR-009, aún pendiente.
+- Si el INSERT de auditoría falla en sync, la request falla (fail-loud); en transporte async el reintento lo cubre.
+- Los intentos de login con email inexistente quedan como filas anónimas visibles solo en BD: es la consecuencia directa del diseño de MODEL.md.
+
 ## Decisiones iniciales pendientes
 
 - ADR-006 — Sesiones / cookies / tokens (resuelto en ADR-002, punto 5)
