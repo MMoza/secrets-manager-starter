@@ -1,27 +1,27 @@
 <!doctype html>
 <html lang="es">
-<head>
-  <meta charset="utf-8">
-  <title>Secrets Manager</title>
-  <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
-  <script>
-    // Tema antes del primer pintado: oscuro por defecto (§21), con la
-    // preferencia guardada si existe. Sin localStorage disponible → oscuro.
-    (function () {
-      var theme = 'dark';
-      try {
-        var saved = localStorage.getItem('mln-theme');
-        if (saved === 'light' || saved === 'dark') theme = saved;
-      } catch (e) {
-        /* storage bloqueado: tema por defecto */
-      }
-      document.documentElement.setAttribute('data-theme', theme);
-    })();
-  </script>
-</head>
-<body>
-  <app-root></app-root>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <title>mln-vaults</title>
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <script>
+      // Tema antes del primer pintado: oscuro por defecto (§21), con la
+      // preferencia guardada si existe. Sin localStorage disponible → oscuro.
+      (function () {
+        var theme = 'dark';
+        try {
+          var saved = localStorage.getItem('mln-theme');
+          if (saved === 'light' || saved === 'dark') theme = saved;
+        } catch (e) {
+          /* storage bloqueado: tema por defecto */
+        }
+        document.documentElement.setAttribute('data-theme', theme);
+      })();
+    </script>
+  </head>
+  <body>
+    <app-root></app-root>
+  </body>
 </html>

@@ -1,0 +1,16 @@
+/* Scrim del drawer móvil (§14): cubre el contenido, por debajo del
+ * topbar y del sidebar. */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  padding: 0;
+  background: var(--overlay-scrim);
+  border: 0;
+}
+
+@media (min-width: 1024px) {
+  .scrim {
+    display: none;
+  }
+}

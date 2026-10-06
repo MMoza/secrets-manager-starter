@@ -1,23 +1,58 @@
-<header class="header">
-  <a routerLink="/dashboard" class="brand">Secrets Manager</a>
+<header class="topbar">
+  <div class="flex min-w-0 items-center gap-2">
+    <button
+      type="button"
+      class="btn btn-quiet btn-sm lg:hidden"
+      [attr.aria-expanded]="drawerOpen()"
+      aria-label="Abrir o cerrar el menú de navegación"
+      (click)="menuToggle.emit()"
+    >
+      <app-icon name="menu" [size]="20" />
+    </button>
 
-  <nav class="header-nav">
+    <a routerLink="/dashboard" class="brand" aria-label="mln-vaults, ir al inicio">
+      <span class="brand-mln">mln-</span><span class="brand-vaults">vaults</span>
+    </a>
+  </div>
+
+  <div class="flex items-center gap-1 sm:gap-2">
+    <button
+      type="button"
+      class="btn btn-quiet btn-sm"
+      [attr.aria-label]="
+        theme.theme() === 'dark' ? 'Cambiar al tema claro' : 'Cambiar al tema oscuro'
+      "
+      (click)="theme.toggle()"
+    >
+      <app-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" [size]="18" />
+    </button>
+
     @if (auth.status() === 'authenticated') {
-      <a routerLink="/audit" class="btn btn-quiet">Auditoría</a>
       <span class="header-email" title="Sesión activa">{{ auth.email() }}</span>
+
       @if (vault.status() === 'unlocked') {
         <button
           type="button"
-          class="btn btn-quiet"
+          class="btn btn-quiet btn-sm"
           title="Bloquear el vault ahora"
           (click)="vault.lock()"
         >
-          🔒 Bloquear
+          <app-icon name="lock-open" [size]="18" />
+          <span class="hidden sm:inline">Bloquear</span>
         </button>
+      } @else {
+        <span class="header-lock-state" title="Vault bloqueado">
+          <app-icon name="lock" [size]="18" />
+          <span class="hidden sm:inline">Bloqueado</span>
+        </span>
       }
-      <button type="button" class="btn btn-quiet" (click)="logout()">Cerrar sesión</button>
+
+      <button type="button" class="btn btn-quiet btn-sm" (click)="logout()">
+        <app-icon name="log-out" [size]="18" />
+        <span class="hidden sm:inline">Salir</span>
+      </button>
     } @else if (auth.status() === 'anonymous') {
-      <a routerLink="/login" class="btn btn-quiet">Entrar</a>
+      <a routerLink="/login" class="btn btn-sm">Entrar</a>
     }
-  </nav>
+  </div>
 </header>

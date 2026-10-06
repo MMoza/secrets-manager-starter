@@ -1,0 +1,100 @@
+/* Sidebar (§14): en móvil es un drawer bajo el topbar; en escritorio
+ * (≥1024px) pasa a columna fija de 248px. */
+.sidebar {
+  position: fixed;
+  top: 56px;
+  bottom: 0;
+  left: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 264px;
+  padding: var(--space-4) var(--space-3);
+  overflow-y: auto;
+  visibility: hidden;
+  background: var(--color-bg-secondary);
+  border-right: 1px solid var(--color-border);
+  transform: translateX(-100%);
+  transition:
+    transform var(--motion-normal) var(--ease-out),
+    visibility var(--motion-normal) var(--ease-out);
+}
+
+.sidebar.open {
+  visibility: visible;
+  transform: translateX(0);
+  box-shadow: var(--shadow-lg);
+}
+
+/* Label de grupo (§14): uppercase, mono-free, muted. */
+.nav-label {
+  margin: var(--space-5) var(--space-3) var(--space-1);
+  font-size: 0.75rem;
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* Item de navegación: naranja solo en activo (§14). */
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 36px;
+  padding: 0 var(--space-3);
+  margin-bottom: 2px;
+  font-size: var(--text-small);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  border-radius: var(--radius-md);
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
+}
+
+.nav-item:hover {
+  color: var(--color-text);
+  background: var(--hover-surface);
+}
+
+.nav-item.active {
+  color: var(--color-brand);
+  background: var(--color-brand-subtle);
+}
+
+.nav-item .truncate {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Pie: metadata técnica (§25.1). */
+.sidebar-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-2) 0;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  border-top: 1px solid var(--color-border);
+}
+
+/* Desktop (§23): columna estática, sin drawer. */
+@media (min-width: 1024px) {
+  .sidebar {
+    position: sticky;
+    top: 56px;
+    bottom: auto;
+    z-index: 1;
+    width: 248px;
+    height: calc(100vh - 56px);
+    visibility: visible;
+    transform: none;
+    transition: none;
+  }
+}

@@ -1,5 +1,21 @@
-<app-header />
+<div class="flex min-h-screen flex-col">
+  <app-header [drawerOpen]="drawerOpen()" (menuToggle)="drawerOpen.update((open) => !open)" />
 
-<main class="container">
-  <router-outlet />
-</main>
+  <div class="flex flex-1 items-stretch">
+    @if (auth.status() === 'authenticated') {
+      <app-sidebar [open]="drawerOpen()" (close)="drawerOpen.set(false)" />
+      @if (drawerOpen()) {
+        <button
+          type="button"
+          class="scrim"
+          aria-label="Cerrar el menú de navegación"
+          (click)="drawerOpen.set(false)"
+        ></button>
+      }
+    }
+
+    <main class="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
+      <router-outlet />
+    </main>
+  </div>
+</div>

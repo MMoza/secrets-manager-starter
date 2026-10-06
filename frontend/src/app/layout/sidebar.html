@@ -1,0 +1,42 @@
+<aside class="sidebar" [class.open]="open()">
+  @if (auth.status() === 'authenticated') {
+    <nav aria-label="Navegación principal">
+      <a
+        routerLink="/dashboard"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        class="nav-item"
+        (click)="close.emit()"
+      >
+        <app-icon name="layout-dashboard" [size]="18" />
+        <span>Inicio</span>
+      </a>
+
+      @if (vault.vaults().length > 0) {
+        <p class="nav-label">Vaults</p>
+        @for (item of vault.vaults(); track item.id) {
+          <a
+            [routerLink]="['/vault', item.id]"
+            routerLinkActive="active"
+            class="nav-item"
+            (click)="close.emit()"
+          >
+            <app-icon name="vault" [size]="18" />
+            <span class="truncate">{{ item.name }}</span>
+          </a>
+        }
+      }
+
+      <p class="nav-label">Cuenta</p>
+      <a routerLink="/audit" routerLinkActive="active" class="nav-item" (click)="close.emit()">
+        <app-icon name="activity" [size]="18" />
+        <span>Auditoría</span>
+      </a>
+    </nav>
+
+    <p class="sidebar-foot">
+      <app-icon name="shield-check" [size]="14" />
+      <span>Cifrado de extremo a extremo</span>
+    </p>
+  }
+</aside>

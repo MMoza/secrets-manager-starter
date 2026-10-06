@@ -23,7 +23,7 @@ describe('App', () => {
     await fixture.whenStable();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.brand')?.textContent).toContain('Secrets Manager');
+    expect(compiled.querySelector('.brand')?.textContent).toContain('mln-vaults');
     expect(compiled.querySelector('router-outlet')).toBeTruthy();
   });
 });

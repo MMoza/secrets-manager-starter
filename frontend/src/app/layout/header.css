@@ -1,27 +1,59 @@
-.header {
+/* Topbar (§14): 56px, fondo secondary, borde inferior, sticky. */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 0.75rem 1.25rem;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  gap: var(--space-3);
+  height: 56px;
+  padding: 0 var(--space-4);
+  background: var(--color-bg-secondary);
+  border-bottom: 1px solid var(--color-border);
 }
 
+/* Wordmark particionado (§1.1): `mln-` en texto, `vaults` en marca. */
 .brand {
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--text);
+  font-size: 1.0625rem;
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.01em;
   text-decoration: none;
+  white-space: nowrap;
 }
 
-.header-nav {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
+.brand-mln {
+  color: var(--color-text);
 }
 
+.brand-vaults {
+  color: var(--color-brand);
+}
+
+/* Email de sesión: metadata, en mono (§3); en móvil se omite. */
 .header-email {
-  font-size: 0.875rem;
-  color: var(--muted);
+  display: none;
+  max-width: 16rem;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .header-email {
+    display: block;
+  }
+}
+
+/* Lock state (§19.3): indicador, no acción. */
+.header-lock-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
 }
