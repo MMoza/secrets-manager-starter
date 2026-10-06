@@ -1,0 +1,32 @@
+# Phase 7 — Advanced
+
+## 2026-10-06 — ADRs 015/016, audit con Messenger, generador, TOTP, backup y /audit
+
+### Qué hice
+
+- Antes de implementar resolví con el usuario las preguntas de diseño de la fase (forma del generador, campo `totp` en el payload, backup propio, eventos exactos del audit y uso de Messenger) y las escribí como decisiones: `1a561b4 docs(phase7): ADR-015 y ADR-016 con el contrato /audit` (README regla 6) — ADR-015 fija generador con selección sin sesgo de módulo, TOTP RFC 6238 con KAT del RFC y backup JSON con forma/versionado/límites; ADR-016 fija los 5 eventos de SECURITY §7, el esquema de MODEL.md, la escritura vía Messenger y `GET /api/audit` con `MapQueryString` (añadido al `openapi.yaml` en el mismo commit).
+- `6d38243 feat(phase7): audit log con messenger y el endpoint /api/audit` (20 ficheros): enum `AuditEventType`, entidad + migración `Version20261006070009` aplicada **también a `secrets_manager_test`** (DATETIME(6) corregido a mano en el DDL), mensaje y handler de Messenger creados con `make:message -n`, servicio `Audit` que captura la IP en el momento de publicar, listener de login sobre los dos eventos de seguridad, cableado de `SecretService` (create/update/delete sin actor = sin evento), DTOs y `AuditController` paginado, transporte `audit` en `messenger.yaml` y `tests/Controller/AuditTest`.
+- `a4e46bc feat(phase7): generador de contraseñas local en el editor`: función pura en `core/generator` (rechazo de bytes ≥ 256 − (256 mod n), Fisher-Yates, ≥1 carácter por clase activa) + widget en el campo de contraseña con Generar/Copiar y el botón deshabilitado sin clases.
+- `fa77a85 feat(phase7): totp rfc 6238 en el payload del editor`: base32 propio (RFC 4648, sin padding, alfabeto estricto) y motor TOTP con HMAC vía Web Crypto sobre `⌊unix/period⌋` con truncado de HOTP; el campo `totp` gana las tres formas de payload como *string mixto* — decidido con el usuario — (base32 normalizado si todo es default, URI otpauth normalizada si hay `digits`/`period`/`algorithm` no por defecto); Configure/Verify ±1/cuenta atrás de 1 s solo en el editor. **Los vectores se bajaron del RFC** (6238 Appendix B: 6 tiempos × 3 algoritmos; 4648 §10: 7 vectores base32) y las semillas ASCII se pasaron a base32 con una implementación independiente (Python `base64.b32encode`).
+- `1a0871b feat(phase7): backup json en claro con export e import`: validador puro en `core/backup` (forma, versión, ruta exacta del campo roto en el error, 10 MB), `exportBackup`/`importBackup` en `VaultState` (ids UUIDv4 nuevos, carpetas remapeadas, referencias colgantes a la raíz, `onProgress` «n de m») y sección «Backup» en el dashboard — decisión de UI preguntada al usuario — con advertencia de «en claro» y descarga por `a[download]`.
+- `932bf44 feat(phase7): pagina de auditoría con paginación`: ruta `/audit` lazy con `authGuard`, `AuditApi`, tabla (fecha, evento en español, recurso, IP) con paginación previa/siguiente y enlace en la cabecera visible con sesión abierta aunque el vault esté bloqueado.
+- Cierre de fase en PLAN.md: los 5 items hechos marcados y **Notifications/CLI tachados con el acuerdo del usuario** (CLI estaba en DOMAIN §7; Notifications no tiene caso de uso en DOMAIN §6).
+- Verificación final: **backend 44 tests, 421 assertions OK; frontend 102 tests (18 ficheros) OK**, `lint:container`, `ng build` y `doctrine:schema:validate` en verde (dev y test).
+
+### Qué aprendí
+
+- **Los eventos de Symfony se registran por nombre y llegan con otra clase**: `AuthenticationSuccessEvent` hay que suscribirlo con `#[AsEventListener(event: AuthenticationEvents::AUTHENTICATION_SUCCESS)]` (la constante es `'security.authentication.success'`) y la clase que llega es `Symfony\Component\Security\Core\Event\AuthenticationSuccessEvent` con `getAuthenticationToken()` — no la de `Security\Http\Event`. Y `LoginFailureEvent::getPassport()` puede ser `null` (nuestro autenticator lanza antes de construirlo), así que el email intentado se lee del cuerpo de la petición.
+- **En Angular 22 la limpieza de un `effect` se registra con `onCleanup(callback)`, no devolviendo la función** — verificado en los `.d.ts` de `node_modules` en vez de memoria: `effect((onCleanup) => { const t = setInterval(...); onCleanup(() => clearInterval(t)); })`. Añadir el timer del TOTP sin eso habría dejado intervalos huérfanos tras destruir el editor.
+- **TS 5.7 tipa `Uint8Array` con genérico**: `base32Decode(): Uint8Array` declara `Uint8Array<ArrayBufferLike>` y eso no es `BufferSource` para `crypto.subtle.importKey`; el retorno hay que anotarlo como `Uint8Array<ArrayBuffer>`.
+- **`errorMessage` devuelve el fallback para los errores planos**, así que un validador que lanza `Error('…')` con mensaje claro se lo come. Los mensajes «claros» del ADR-015.3 necesitan su propio traductor (`describeBackupError`): problem+json → `errorMessage`; el resto, `error.message`. Exigir el mensaje exacto en el test del dashboard lo delató.
+- **Un KAT del RFC obliga a derivar, no a memorizar**: el RFC 6238 publica códigos de 8 dígitos y la app trabaja con 6; como `10^6` divide a `10^8`, el de 6 dígitos es el módulo del vector del RFC (94287082 mod 10^6 = 287082, que además es el contador 1 del RFC 4226) — el test afirma la derivación y los dos RFCs quedan cruzados.
+- **El tipo `password` exige contraseña para guardar**: tres tests nuevos de TOTP fallaban porque solo rellenaban título; el guard del formulario (`passwordRequired`) estaba haciendo su trabajo. Y tras un `await` que cambia un signal hace falta `fixture.detectChanges()` — el test de «Copiar» del generador se arregló con eso.
+- **`page=abc` devuelve 422 sin escribir validadores**: `MapQueryString(validationFailedStatusCode: 422)` cubre también los errores de denormalización, así que `/audit` solo declara 200/401/422 en el contrato.
+
+### Bloqueos
+
+- Recorrido GUI manual (login → unlock → crear → buscar → auto-lock) y CSRF sobre una mutación real por HTTP pendientes de navegador conectado (mismo bloqueo desde Phase 4).
+
+### Siguiente paso
+
+- Phase 8 — Quality (tests, PHPStan, CS-Fixer, ESLint, CI, Docker, security audit) y, si se conecta el navegador, el walkthrough manual de las fases 5/6/7 con el CSRF end-to-end.
