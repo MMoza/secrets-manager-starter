@@ -1,0 +1,94 @@
+<div class="mx-auto w-full max-w-5xl">
+  <!-- Hero (UX §20) -->
+  <section class="flex flex-col items-center py-10 text-center sm:py-14">
+    <img
+      src="brand/logo-wordmark.png"
+      alt="mln-vaults"
+      class="h-10"
+      [hidden]="!logoLoaded()"
+      (load)="logoLoaded.set(true)"
+    />
+    @if (!logoLoaded()) {
+      <p class="text-3xl font-bold tracking-tight">
+        <span class="text-ink">mln-</span><span class="text-accent">vaults</span>
+      </p>
+    }
+
+    <h1 class="mt-6 max-w-2xl text-4xl font-semibold tracking-tight text-balance">
+      Tu bóveda de contraseñas, cifrada de extremo a extremo
+    </h1>
+    <p class="mt-4 max-w-2xl leading-relaxed text-ink-secondary">
+      mln-vaults guarda solo material ilegible: tu Master Password no sale de tu navegador y el
+      servidor únicamente recibe un verificador derivado con Argon2id.
+    </p>
+
+    <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
+      <a routerLink="/register" class="btn btn-primary">Registrarse</a>
+      <a routerLink="/login" class="btn">Iniciar sesión</a>
+    </div>
+  </section>
+
+  <!-- Tres garantías, sin promesas de más (§29.6) -->
+  <section class="grid gap-4 sm:grid-cols-3">
+    <article class="card">
+      <span
+        class="mb-3 flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-background-secondary text-accent"
+      >
+        <app-icon name="shield-check" [size]="18" />
+      </span>
+      <h2 class="text-sm font-semibold">Zero-knowledge</h2>
+      <p class="mt-1.5 text-sm leading-relaxed text-ink-secondary">
+        El servidor nunca ve tu Master Password ni el contenido de tu bóveda: todo se cifra y
+        descifra en el navegador.
+      </p>
+    </article>
+
+    <article class="card">
+      <span
+        class="mb-3 flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-background-secondary text-accent"
+      >
+        <app-icon name="key-round" [size]="18" />
+      </span>
+      <h2 class="text-sm font-semibold">Argon2id por usuario</h2>
+      <p class="mt-1.5 text-sm leading-relaxed text-ink-secondary">
+        Cada cuenta deriva sus claves con salt y parámetros propios en un Web Worker, sin frenar la
+        interfaz.
+      </p>
+    </article>
+
+    <article class="card">
+      <span
+        class="mb-3 flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-background-secondary text-accent"
+      >
+        <app-icon name="lock" [size]="18" />
+      </span>
+      <h2 class="text-sm font-semibold">Se bloquea sola</h2>
+      <p class="mt-1.5 text-sm leading-relaxed text-ink-secondary">
+        Auto-lock a los 15 minutos de inactividad y bloqueo manual desde la cabecera.
+      </p>
+    </article>
+  </section>
+
+  <!-- La contrapartida honesta del modelo (UX §16) -->
+  <section class="card mt-4 text-center">
+    <h2 class="text-2xl font-semibold">Sin recuperación posible</h2>
+    <p class="mx-auto mt-2 max-w-2xl text-sm leading-relaxed text-ink-secondary">
+      Si pierdes tu Master Password, nadie — ni tú ni mln-vaults — puede abrir tu bóveda: no existe
+      copia, ni reset, ni soporte que pueda descifrarla.
+    </p>
+  </section>
+
+  <section class="flex flex-col items-center gap-3 py-10 text-center">
+    <h2 class="text-xl font-semibold">Crea tu bóveda en un minuto</h2>
+    <a routerLink="/register" class="btn btn-primary">Crear cuenta</a>
+  </section>
+
+  <footer
+    class="flex flex-col items-center gap-2 border-t border-line pt-6 sm:flex-row sm:justify-between"
+  >
+    <span class="text-sm font-bold tracking-tight">
+      <span class="text-ink">mln-</span><span class="text-accent">vaults</span>
+    </span>
+    <span class="font-mono text-xs text-ink-muted">argon2id · aes-256-gcm</span>
+  </footer>
+</div>

@@ -3,12 +3,12 @@ import { authGuard } from './core/guards/auth-guard';
 import { guestGuard } from './core/guards/guest-guard';
 
 /**
- * Mapa de rutas de UX.md / ADR-017: todo lo autenticado vive bajo
- * `/app` con `authGuard`, las páginas públicas con `guestGuard`, y
+ * Mapa de rutas de UX.md / ADR-017 y ADR-018: todo lo autenticado vive
+ * bajo `/app` con `authGuard`, las páginas públicas con `guestGuard`, y
  * cada feature se descarga al entrar (loadComponent). El contexto de
  * vault es un padre con rutas hijas (UX §6-§9); las rutas antiguas de
- * ADR-013 redirigen al mapa nuevo; el wildcard manda a /app, que a su
- * vez manda a /login si no hay sesión.
+ * ADR-013 redirigen al mapa nuevo; la landing `/` es la puerta pública
+ * y acoge lo desconocido (wildcard), con sesión redirige a /app.
  */
 export const routes: Routes = [
   {
@@ -103,6 +103,12 @@ export const routes: Routes = [
   { path: 'dashboard', redirectTo: 'app' },
   { path: 'audit', redirectTo: 'app/tools/audit' },
   { path: 'vault/:vaultId', redirectTo: 'app/vaults/:vaultId' },
-  { path: '', pathMatch: 'full', redirectTo: 'app' },
-  { path: '**', redirectTo: 'app' },
+  // Puerta pública (ADR-018.1): con sesión, guestGuard la manda a /app
+  {
+    path: '',
+    pathMatch: 'full',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
+  },
+  { path: '**', redirectTo: '' },
 ];

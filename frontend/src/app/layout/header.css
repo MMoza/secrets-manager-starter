@@ -30,6 +30,11 @@
   color: var(--color-brand);
 }
 
+/* Wordmark gráfico: solo tras su evento load; hasta entonces, el texto. */
+.brand-logo {
+  height: 24px;
+}
+
 /* Email de sesión: metadata, en mono (§3); en móvil se omite. */
 .header-email {
   display: none;

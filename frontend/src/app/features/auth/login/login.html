@@ -1,17 +1,33 @@
 <section class="card mx-auto my-12 w-full max-w-[26rem]">
+  <a
+    routerLink="/"
+    class="mb-4 inline-flex items-center gap-1.5 text-sm text-ink-secondary hover:text-accent"
+  >
+    <app-icon name="arrow-left" [size]="16" />
+    Volver
+  </a>
+
   <div class="mb-2 flex items-center gap-3">
     <span
       class="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-background-secondary text-accent"
     >
-      <app-icon name="lock-keyhole" [size]="18" />
+      <img
+        src="brand/logo-icon.png"
+        alt=""
+        class="h-[18px] w-[18px]"
+        [hidden]="!logoLoaded()"
+        (load)="logoLoaded.set(true)"
+      />
+      @if (!logoLoaded()) {
+        <app-icon name="lock-keyhole" [size]="18" />
+      }
     </span>
     <h1 class="page-title">Iniciar sesión</h1>
+    <app-info-tip>
+      Tu Master Password no sale del navegador: el servidor solo recibe un verificador derivado con
+      Argon2id.
+    </app-info-tip>
   </div>
-
-  <p class="mb-6 text-sm leading-relaxed text-ink-secondary">
-    Tu Master Password no sale del navegador: el servidor solo recibe un verificador derivado con
-    Argon2id.
-  </p>
 
   <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4" novalidate>
     <div>
@@ -59,6 +75,11 @@
       }
     </button>
   </form>
+
+  <p class="mt-5 text-center text-sm text-ink-secondary">
+    ¿Aún no tienes cuenta?
+    <a routerLink="/register" class="text-accent hover:underline">Regístrate</a>
+  </p>
 
   <p class="mt-5 flex items-center justify-center gap-2 font-mono text-xs text-ink-muted">
     <app-icon name="shield-check" [size]="14" />

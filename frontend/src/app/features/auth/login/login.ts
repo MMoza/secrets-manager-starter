@@ -1,10 +1,11 @@
 import { Component, inject, signal } from '@angular/core';
 import { ReactiveFormsModule, FormControl, FormGroup, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Auth } from '../../../core/auth/auth';
 import { VaultState } from '../../../core/vault/vault-state';
 import { Icon } from '../../../shared/ui/icon';
+import { InfoTip } from '../../../shared/ui/info-tip';
 
 /**
  * Formulario de login con Reactive Forms: dos pasos ocultos para el
@@ -13,7 +14,7 @@ import { Icon } from '../../../shared/ui/icon';
  */
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, Icon],
+  imports: [ReactiveFormsModule, RouterLink, Icon, InfoTip],
   templateUrl: './login.html',
 })
 export class Login {
@@ -31,6 +32,9 @@ export class Login {
 
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
+
+  /** El wordmark gráfico solo aparece cuando su fichero carga (ADR-018.6). */
+  protected readonly logoLoaded = signal(false);
 
   protected async submit(): Promise<void> {
     if (this.form.invalid || this.submitting()) {

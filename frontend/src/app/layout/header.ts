@@ -1,4 +1,4 @@
-import { Component, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Auth } from '../core/auth/auth';
 import { Theme } from '../core/theme/theme';
@@ -28,6 +28,14 @@ export class Header {
 
   /** Pide al shell abrir/cerrar el drawer de navegación. */
   readonly menuToggle = output<void>();
+
+  /** El wordmark gráfico solo aparece cuando su fichero carga (ADR-018.6). */
+  protected readonly logoLoaded = signal(false);
+
+  /** Sin sesión la marca lleva a la landing; con sesión, al resumen (ADR-018.2). */
+  protected readonly brandTarget = computed(() =>
+    this.auth.status() === 'authenticated' ? '/app' : '/',
+  );
 
   protected async logout(): Promise<void> {
     await this.auth.logout();

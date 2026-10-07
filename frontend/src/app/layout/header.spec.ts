@@ -72,12 +72,30 @@ describe('Header', () => {
     expect(fixture.nativeElement.textContent).toContain('Bloqueado');
   });
 
-  it('sin sesión solo queda entrar', () => {
+  it('el wordmark gráfico aparece cuando su fichero carga', () => {
+    const fixture = create();
+    const brand = fixture.nativeElement.querySelector('.brand');
+    const img = brand.querySelector('img.brand-logo');
+
+    expect(img).not.toBeNull();
+    expect(img.hasAttribute('hidden')).toBe(true);
+    expect(brand.querySelector('.brand-vaults')).not.toBeNull();
+
+    img.dispatchEvent(new Event('load'));
+    fixture.detectChanges();
+
+    expect(img.hasAttribute('hidden')).toBe(false);
+    expect(brand.querySelector('.brand-vaults')).toBeNull();
+  });
+
+  it('sin sesión solo quedan entrar y registrarse', () => {
     authStatus.set('anonymous');
 
     const fixture = create();
 
     expect(fixture.nativeElement.querySelector('a[href="/login"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('a[href="/register"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.brand').getAttribute('href')).toBe('/');
     expect(fixture.nativeElement.textContent).not.toContain('demo@example.com');
   });
 

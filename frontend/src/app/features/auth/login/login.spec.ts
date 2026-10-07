@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { Auth } from '../../../core/auth/auth';
 import { VaultState } from '../../../core/vault/vault-state';
 import { Login } from './login';
@@ -15,31 +15,33 @@ import { Login } from './login';
 describe('Login', () => {
   let auth: { login: ReturnType<typeof vi.fn> };
   let vault: { unlock: ReturnType<typeof vi.fn>; status: ReturnType<typeof signal<string>> };
-  let router: { navigate: ReturnType<typeof vi.fn> };
+  let navigate: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     auth = { login: vi.fn().mockResolvedValue(undefined) };
     vault = { unlock: vi.fn().mockResolvedValue(undefined), status: signal('locked') };
-    router = { navigate: vi.fn().mockResolvedValue(true) };
 
     TestBed.configureTestingModule({
+      // Router real: la plantilla lleva routerLink (back link y enlaces)
       providers: [
+        provideRouter([]),
         { provide: Auth, useValue: auth },
         { provide: VaultState, useValue: vault },
-        { provide: Router, useValue: router },
       ],
     });
+
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true as never);
   });
 
   it('tras el login desenvuelve la Vault Key y navega al resumen', async () => {
     createAndSubmit('demo@example.com', 'master-password');
 
-    await vi.waitFor(() => expect(router.navigate).toHaveBeenCalledWith(['/app']));
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/app']));
     expect(auth.login).toHaveBeenCalledWith('demo@example.com', 'master-password');
     expect(vault.unlock).toHaveBeenCalledWith('master-password');
     // El unlock ocurre antes de entrar en /app
     expect(vault.unlock.mock.invocationCallOrder[0]).toBeLessThan(
-      router.navigate.mock.invocationCallOrder[0],
+      navigate.mock.invocationCallOrder[0],
     );
   });
 
@@ -48,7 +50,7 @@ describe('Login', () => {
 
     const fixture = createAndSubmit('demo@example.com', 'master-password');
 
-    await vi.waitFor(() => expect(router.navigate).toHaveBeenCalledWith(['/app']));
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/app']));
     expect(auth.login).toHaveBeenCalled();
     fixture.detectChanges();
     // Sin sesión habría error visible; con ella, /app muestra el prompt
@@ -65,7 +67,20 @@ describe('Login', () => {
       expect(message?.textContent).toContain('incorrectos');
     });
     expect(vault.unlock).not.toHaveBeenCalled();
-    expect(router.navigate).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('ofrece volver a la landing, registrarse y la garantía en un tooltip', () => {
+    const fixture = TestBed.createComponent(Login);
+    fixture.detectChanges();
+    const root = fixture.nativeElement;
+
+    expect(root.querySelector('a[href="/"]')).not.toBeNull();
+    expect(root.querySelector('a[href="/register"]')).not.toBeNull();
+    // El mensaje zero-knowledge vive en el tooltip de info (ADR-018.5)
+    expect(root.querySelector('[role="tooltip"]')?.textContent).toContain(
+      'verificador derivado con Argon2id',
+    );
   });
 
   /** Rellena el formulario real del componente y dispara su submit. */

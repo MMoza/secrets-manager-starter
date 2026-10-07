@@ -1,17 +1,28 @@
 <header class="topbar">
   <div class="flex min-w-0 items-center gap-2">
-    <button
-      type="button"
-      class="btn btn-quiet btn-sm lg:hidden"
-      [attr.aria-expanded]="drawerOpen()"
-      aria-label="Abrir o cerrar el menú de navegación"
-      (click)="menuToggle.emit()"
-    >
-      <app-icon name="menu" [size]="20" />
-    </button>
+    @if (auth.status() === 'authenticated') {
+      <button
+        type="button"
+        class="btn btn-quiet btn-sm lg:hidden"
+        [attr.aria-expanded]="drawerOpen()"
+        aria-label="Abrir o cerrar el menú de navegación"
+        (click)="menuToggle.emit()"
+      >
+        <app-icon name="menu" [size]="20" />
+      </button>
+    }
 
-    <a routerLink="/app" class="brand" aria-label="mln-vaults, ir al inicio">
-      <span class="brand-mln">mln-</span><span class="brand-vaults">vaults</span>
+    <a [routerLink]="brandTarget()" class="brand" aria-label="mln-vaults, ir al inicio">
+      <img
+        src="brand/logo-wordmark.png"
+        alt=""
+        class="brand-logo"
+        [hidden]="!logoLoaded()"
+        (load)="logoLoaded.set(true)"
+      />
+      @if (!logoLoaded()) {
+        <span class="brand-mln">mln-</span><span class="brand-vaults">vaults</span>
+      }
     </a>
   </div>
 
@@ -52,7 +63,10 @@
         <span class="hidden sm:inline">Salir</span>
       </button>
     } @else if (auth.status() === 'anonymous') {
-      <a routerLink="/login" class="btn btn-sm">Entrar</a>
+      <a routerLink="/login" class="btn btn-sm">
+        <span class="sm:hidden">Entrar</span><span class="hidden sm:inline">Iniciar sesión</span>
+      </a>
+      <a routerLink="/register" class="btn btn-primary btn-sm">Registrarse</a>
     }
   </div>
 </header>
