@@ -1,0 +1,28 @@
+# Sección pública: landing, registro y accesos — mln-vaults
+
+## 2026-10-07 — Landing `/`, registro funcional y accesos públicos
+
+### Qué hice
+
+- Antes de tocar código, `b48913c docs(ux): alcance de la parte publica en ADR-018`: el ADR fija la landing `/` con `guestGuard`, el wildcard `**` → `''` (enmienda de ADR-017.3), el header público, el registro funcional completo (decisión preguntada y respondida con el usuario), los back links, el `InfoTip` del mensaje zero-knowledge y los nombres de los dos logos. `UX.md` no cambió: §19, §20 y §26 ya describían esta sección — el hueco era de alcance, no de estructura.
+- `fb821a3 feat(auth): registro funcional con material generado en cliente`: `Auth.register()` genera un salt aleatorio de 16 bytes por ruta (auth y enc nunca comparten) con los params ADR-004 (65536/3/1, los mismos que `DevUserMaterialFactory`), deriva verificador y Master Key en los workers de Argon2id, crea una Vault Key de 32 bytes y la envuelve con `wrapVaultKey` (nuevo, espejo de `unwrapVaultKey`: pasa por `encryptEnvelopeBytes`, porque la Vault Key son bytes crudos y no texto); después hace el login automático que exige el contrato (201 → «El cliente debe hacer login después»). Página `/register` con email + Master Password + confirmación, política de ≥12 caracteres y aviso de no-recuperación solo en cliente (ADR-008.7), errores 409/422/429 traducidos a problem+json y auto-unlock → `/app`. Añadido también `InfoTip` (componente compartido) para reutilizarlo en login.
+- `3a9159b feat(public): landing en /, accesos publicos y marca con logos`: landing breve (hero con wordmark y los dos accesos, tres garantías reales, «Sin recuperación posible», CTA y footer — UX §20, la trabajará el usuario después), `''` → landing con `guestGuard` y `**` → `''`; header público con «Entrar/Iniciar sesión» + «Registrarse» arriba a la derecha, marca que apunta a `/` sin sesión y hamburger solo cuando hay sidebar; login con back link «Volver», el mensaje zero-knowledge movido del párrafo al `InfoTip`, enlace «Regístrate» y slot de `logo-icon.png`.
+- Logos «ya todo linkado» con nombres fijados en ADR-018.6: `frontend/public/brand/logo-wordmark.png` (header + hero), `frontend/public/brand/logo-icon.png` (tarjetas de login/registro + favicon). Patrón común: la `<img>` está en el DOM oculta y solo se muestra en su evento `load`; si el fichero no existe se ve la marca tipográfica actual — cero imágenes rotas hasta que el usuario los suba.
+- Cierre documental: Phase 7.7 insertada en `PLAN.md` sin renumerar (la Phase 8 sigue siendo Quality) y este log. Verificación tras cada commit solo con los ficheros tocados: `npx prettier --write` → `npm test` → `npx ng build`. Puerta final: **frontend 174 tests (36 ficheros) OK** y build sin ningún warning.
+
+### Qué aprendí
+
+- **La envoltura de la Vault Key no puede pasar por `encryptEnvelope`**: esa función codifica el plaintext con TextEncoder y `unwrapVaultKey` devuelve los bytes descifrados tal cual como clave AES; envolver un string UTF-8 produciría un plaintext de otra longitud y `importKey('raw')` fallaría en el desbloqueo. El espejo correcto era `encryptEnvelopeBytes` (bytes crudos, mismo IV de 96 bits y mismo `VAULT_KEY_AAD`), y el test lo comprueba por lo que hace la clave desenvuelta — no por sus bytes, que son no extractables.
+- **`[hidden]` en el host de un componente no oculta nada**: `:host { display: inline-flex }` del propio componente gana a la regla UA `[hidden] { display: none }`. El patrón de logo por eso usa la `<img>` como sujeto del `[hidden]` y monta/desmonta el fallback tipográfico con `@if`, sin esconder un `app-icon` con el atributo.
+- **`routerLink` no convive con un `provide: Router` mock**: `RouterLink` serializa la URL con `Router.serializeUrl`, que el doble no tenía. `login.spec` pasó a `provideRouter([])` + `vi.spyOn(TestBed.inject(Router), 'navigate')`, que además conserva las assertions de navegación (el spy expone `.mock.invocationCallOrder` igual que `vi.fn`).
+- **El topbar anónimo no cabía en 360 px** con dos botones de texto: se resolvió con el patrón que ya usa el header (etiqueta corta «Entrar» bajo `sm:` e «Iniciar sesión» a partir de `sm:`) y quitando el hamburger cuando no hay sidebar — en las páginas públicas no había drawer que abrir, solo un botón muerto.
+- **`ng serve` ya sirve las utilidades de Tailwind**: se comprobó `min-h-screen` en `localhost:4200/styles.css`; el síntoma de la fase anterior (CSS sin utilidades) desapareció al reiniciar el server, que es quien carga `postcss.config.json` al arrancar.
+
+### Bloqueos
+
+- **Navegador de escritorio no conectado a la sesión** (sigue desde Phase 4/7.5): impide el recorrido GUI de punta a punta (landing → registro → `/app`, back links, tooltip, logos); la verificación fue con tests y build.
+- **Logos de marca pendientes del usuario**: todo está enlazado; hasta que suba `brand/logo-wordmark.png` y `brand/logo-icon.png` se ve la marca tipográfica y el favicon responde 404 (icono por defecto del navegador).
+
+### Siguiente paso
+
+- Recorrido GUI con el navegador conectado en cuanto se reconecte (landing, registro real contra `demo`/backend, tooltip, breakpoints) y subida de los dos logos por el usuario; después Phase 8 — Quality (E2E, PHPStan, linters, CI).

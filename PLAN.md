@@ -176,6 +176,29 @@ Resultado:
 
 **3 commits temáticos** (`291d95c` docs(ux), `d56102f` feat(nav), `aeeb205` feat(vault)) y cierre documental en este `docs(ux)`; puerta en verde: **frontend 153 tests (32 ficheros) OK** y `ng build` sin warnings (el aviso de presupuesto de `vault-page.css` desapareció con la eliminación del componente).
 
+## Phase 7.7 — Sección pública (landing · registro)
+
+*(Entrada insertada sin renumerar: la Phase 8 sigue siendo Quality, como la anuncian los logs anteriores. `UX.md` no cambia — §19, §20 y §26 ya describían esta sección; el registro de la decisión está en `DECISIONS.md → ADR-018`.)*
+
+Antes de implementar:
+
+- [x] ADR-018 en `DECISIONS.md`: landing `/` con `guestGuard`, wildcard `**` → `''` (enmienda de ADR-017.3), header público con los dos accesos, registro funcional completo, back links, `InfoTip` para el mensaje zero-knowledge y slots de logo con fallback
+- [x] Decisión de alcance preguntada y respondida con el usuario: `/register` **funcional completa** (material generado en cliente, `POST /auth/register`, login automático → `/app`)
+- [x] Nombres de logo fijados en el ADR para que el usuario los suba: `frontend/public/brand/logo-wordmark.png` y `frontend/public/brand/logo-icon.png` (también de favicon)
+
+Después:
+
+- [x] Registro (ADR-018.3): `wrapVaultKey` (32 bytes crudos sellados con `VAULT_KEY_AAD`, espejo de `unwrapVaultKey`) sobre `encryptEnvelopeBytes`; `Auth.register()` con salt aleatorio de 16 bytes por ruta (auth y enc nunca comparten) y params ADR-004 (65536/3/1); `AuthApi.register()`; página `/register` con email + Master Password + confirmación (política ≥12 caracteres solo en cliente, ADR-008.7), errores 409/422/429 traducidos y auto-unlock → `/app`
+- [x] Landing `/` (UX §20): hero con wordmark y los dos accesos, tres garantías reales, nota «Sin recuperación posible», CTA final y footer; `**` → `''`
+- [x] Header público: marca con slot de wordmark y destino `/` sin sesión (`/app` con ella), «Entrar/Iniciar sesión» + «Registrarse» arriba a la derecha, hamburger solo con sesión (sin sidebar no hay drawer)
+- [x] Login pulido: back link «Volver», mensaje zero-knowledge movido al `InfoTip` (`aria-expanded`/`aria-describedby` + `role="tooltip"`), enlace a registro y slot de `logo-icon.png`
+- [x] Favicon → `brand/logo-icon.png` (mismo fichero que el icono de las tarjetas)
+- [ ] Verificación visual con navegador conectado
+
+Resultado:
+
+**4 commits** (`b48913c` docs(ux), `fb821a3` feat(auth), `3a9159b` feat(public) y este cierre documental); puerta en verde: **frontend 174 tests (36 ficheros) OK** y `ng build` sin warnings.
+
 ## Phase 8 — Quality
 
 - [ ] Unit tests
