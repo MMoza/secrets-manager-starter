@@ -1,5 +1,30 @@
 import type { Envelope } from '../../shared/models/auth.models';
-import { assertEnvelopeShape, CryptoError, VAULT_KEY_AAD } from './envelope';
+import { assertEnvelopeShape, CryptoError, encryptEnvelopeBytes, VAULT_KEY_AAD } from './envelope';
+
+/**
+ * Envoltura de la Vault Key de una cuenta nueva (ADR-003/012, ADR-018.3):
+ * 32 bytes aleatorios sellados con la Master Key recién derivada y el
+ * AAD fijo de la envoltura — el reverso exacto de unwrapVaultKey, que es
+ * quien la abrirá en cada login.
+ */
+export async function wrapVaultKey(
+  vaultKey: Uint8Array<ArrayBuffer>,
+  masterKey: Uint8Array,
+): Promise<Envelope> {
+  try {
+    const wrapKey = await crypto.subtle.importKey(
+      'raw',
+      toArrayBuffer(masterKey),
+      'AES-GCM',
+      false,
+      ['encrypt'],
+    );
+
+    return await encryptEnvelopeBytes(vaultKey, wrapKey, VAULT_KEY_AAD);
+  } catch (error) {
+    throw new CryptoError('No se pudo envolver la Vault Key', { cause: error });
+  }
+}
 
 /**
  * Envoltura de la Vault Key (ADR-003/012): el servidor solo guarda los
@@ -14,18 +39,30 @@ export async function unwrapVaultKey(wrapped: Envelope, masterKey: Uint8Array): 
   const { iv, ct } = assertEnvelopeShape(wrapped, 'desbloquear');
 
   try {
-    const unwrapKey = await crypto.subtle.importKey('raw', toArrayBuffer(masterKey), 'AES-GCM', false, ['decrypt']);
+    const unwrapKey = await crypto.subtle.importKey(
+      'raw',
+      toArrayBuffer(masterKey),
+      'AES-GCM',
+      false,
+      ['decrypt'],
+    );
     const rawVaultKey = await crypto.subtle.decrypt(
       { name: 'AES-GCM', iv, additionalData: VAULT_KEY_AAD },
       unwrapKey,
       ct,
     );
 
-    return await crypto.subtle.importKey('raw', rawVaultKey, 'AES-GCM', false, ['encrypt', 'decrypt']);
+    return await crypto.subtle.importKey('raw', rawVaultKey, 'AES-GCM', false, [
+      'encrypt',
+      'decrypt',
+    ]);
   } catch (error) {
-    throw new CryptoError('No se pudo desbloquear: la Master Password es incorrecta o el material está dañado', {
-      cause: error,
-    });
+    throw new CryptoError(
+      'No se pudo desbloquear: la Master Password es incorrecta o el material está dañado',
+      {
+        cause: error,
+      },
+    );
   }
 }
 

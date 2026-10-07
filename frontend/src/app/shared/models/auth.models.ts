@@ -41,6 +41,15 @@ export interface LoginRequest {
   verifier: string;
 }
 
+/** Cuerpo de POST /api/auth/register: todo el material lo genera el cliente (ADR-004). */
+export interface RegisterRequest {
+  email: string;
+  authKdf: KdfParams;
+  verifier: string;
+  encKdf: KdfParams;
+  wrappedVaultKey: Envelope;
+}
+
 /** Errores de la API como problem+json (RFC 9457). */
 export interface Problem {
   type?: string;

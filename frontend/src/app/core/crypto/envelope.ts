@@ -59,14 +59,32 @@ export async function encryptEnvelope(
   key: CryptoKey,
   aad: Uint8Array<ArrayBuffer>,
 ): Promise<Envelope> {
+  return encryptEnvelopeBytes(new TextEncoder().encode(plaintext), key, aad);
+}
+
+/**
+ * Igual que encryptEnvelope pero con bytes crudos: la Vault Key no es
+ * texto, son32 bytes que Web Crypto importa tal cual como clave
+ * (ADR-003/012) — el registro envuelve así y unwrapVaultKey los lee.
+ */
+export async function encryptEnvelopeBytes(
+  plaintext: Uint8Array<ArrayBuffer>,
+  key: CryptoKey,
+  aad: Uint8Array<ArrayBuffer>,
+): Promise<Envelope> {
   const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
   const ct = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv, additionalData: aad },
     key,
-    new TextEncoder().encode(plaintext),
+    plaintext,
   );
 
-  return { v: ENVELOPE_VERSION, alg: ALG, iv: bytesToBase64(iv), ct: bytesToBase64(new Uint8Array(ct)) };
+  return {
+    v: ENVELOPE_VERSION,
+    alg: ALG,
+    iv: bytesToBase64(iv),
+    ct: bytesToBase64(new Uint8Array(ct)),
+  };
 }
 
 /**
@@ -97,14 +115,20 @@ export function assertEnvelopeShape(
     iv = base64ToBytes(envelope.iv);
     ct = base64ToBytes(envelope.ct);
   } catch (error) {
-    throw new CryptoError(`No se pudo ${action}: el envelope no es base64 válido`, { cause: error });
+    throw new CryptoError(`No se pudo ${action}: el envelope no es base64 válido`, {
+      cause: error,
+    });
   }
 
   if (iv.byteLength !== IV_BYTES) {
-    throw new CryptoError(`No se pudo ${action}: IV de ${iv.byteLength} bytes en vez de 12 — ¿datos alterados?`);
+    throw new CryptoError(
+      `No se pudo ${action}: IV de ${iv.byteLength} bytes en vez de 12 — ¿datos alterados?`,
+    );
   }
   if (ct.byteLength < TAG_BYTES) {
-    throw new CryptoError(`No se pudo ${action}: ciphertext más corto que el tag GCM — ¿datos alterados?`);
+    throw new CryptoError(
+      `No se pudo ${action}: ciphertext más corto que el tag GCM — ¿datos alterados?`,
+    );
   }
 
   return { iv, ct };
@@ -124,12 +148,19 @@ export async function decryptEnvelope(
   const { iv, ct } = assertEnvelopeShape(envelope, 'descifrar');
 
   try {
-    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: aad }, key, ct);
+    const plain = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv, additionalData: aad },
+      key,
+      ct,
+    );
 
     return new TextDecoder().decode(plain);
   } catch (error) {
-    throw new CryptoError('No se pudo descifrar: la clave es incorrecta o los datos están alterados', {
-      cause: error,
-    });
+    throw new CryptoError(
+      'No se pudo descifrar: la clave es incorrecta o los datos están alterados',
+      {
+        cause: error,
+      },
+    );
   }
 }

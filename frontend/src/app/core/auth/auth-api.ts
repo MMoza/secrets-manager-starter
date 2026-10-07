@@ -1,6 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { Service, inject } from '@angular/core';
-import type { LoginRequest, PreloginResponse, SessionResponse } from '../../shared/models/auth.models';
+import type {
+  LoginRequest,
+  PreloginResponse,
+  RegisterRequest,
+  SessionResponse,
+} from '../../shared/models/auth.models';
 
 const BASE = '/api/auth';
 
@@ -21,6 +26,11 @@ export class AuthApi {
   /** Paso 2: el servidor verifica el verificador y crea la sesión. */
   login(payload: LoginRequest) {
     return this.http.post<SessionResponse>(`${BASE}/login`, payload);
+  }
+
+  /** Crea la cuenta con el material ya derivado en cliente (201 sin cuerpo). */
+  register(payload: RegisterRequest) {
+    return this.http.post<void>(`${BASE}/register`, payload);
   }
 
   /** Sesión vigente al cargar la app (201→200 o 401). */

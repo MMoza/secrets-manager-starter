@@ -35,6 +35,13 @@ describe('app.routes', () => {
     expect(typeof route?.loadComponent).toBe('function');
   });
 
+  it('/register es público pero solo sin sesión', () => {
+    const route = routes.find((item) => item.path === 'register');
+
+    expect(route?.canActivate).toEqual([guestGuard]);
+    expect(typeof route?.loadComponent).toBe('function');
+  });
+
   it('las rutas antiguas de ADR-013 redirigen al mapa nuevo', () => {
     expect(routes.find((item) => item.path === 'dashboard')?.redirectTo).toBe('app');
     expect(routes.find((item) => item.path === 'audit')?.redirectTo).toBe('app/tools/audit');
