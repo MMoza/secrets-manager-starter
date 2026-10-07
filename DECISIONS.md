@@ -477,6 +477,32 @@ Phase 7.5 dejó el lenguaje visual (`DESIGN-SYSTEM.md`), pero la navegación seg
 - El sidebar deja de hacer de atajo a cada vault individual: los vaults se alcanzan desde `/app/vaults` (UX §3).
 - La auditoría y el backup se vuelven herramientas globales, no atributos del dashboard: coinciden con su naturaleza (metadata del servidor y archivo en claro de toda la cuenta).
 
+## ADR-018 — Sección pública: landing, registro y accesos
+
+### Estado
+
+Accepted (2026-10-07)
+
+### Contexto
+
+ADR-017 dejó la parte pública fuera de alcance (punto 5): Landing `/`, `/docs` y Register. El usuario pide ahora activarla con un alcance concreto: landing breve en `/` con los accesos de login y registro arriba a la derecha, `/login` y `/register` navegables con un back link, el mensaje zero-knowledge del login en un tooltip de info, y espacio dejado para los logos de marca que él subirá después. `UX.md` §19, §20 y §26 ya describen esta estructura — la fuente de verdad no cambia; lo que se amplía es el alcance de implementación. Decisión de alcance preguntada y respondida antes de tocar código: `/register` **funcional completa** (el backend ya expone `POST /auth/register` y el cliente tiene las primitivas cripto de ADR-004/005/012).
+
+### Decisión
+
+1. **Landing en `/`** (UX §20, deliberadamente pequeña: hero, features, nota de seguridad, CTA y footer) con `guestGuard`: con sesión abierta, `/` manda a `/app`. El wildcard pasa de `**` → `/app` a `**` → `''` (**enmienda del punto 3 de ADR-017**): las rutas desconocidas caen en la landing, que con sesión redirige al resumen. Los redirects legacy (`/dashboard`, `/audit`, `/vault/:id`) se conservan.
+2. **Header público** (UX §20): sin sesión, arriba a la derecha «Iniciar sesión» y «Registrarse»; la marca del header apunta a `/` sin sesión y a `/app` con ella. El sidebar sigue sin montarse fuera de `/app` (ADR-017.2).
+3. **`/register` funcional completa** con material generado en el cliente (ADR-002/004): salt aleatorio de 16 bytes por ruta (auth y enc nunca lo comparten), parámetros ADR-004 (m = 64 MiB, t = 3, p = 1 — los mismos que `DevUserMaterialFactory`), verificador y Master Key derivados en los workers de Argon2id, Vault Key aleatoria de 32 bytes envuelta con `VAULT_KEY_AAD` y `POST /auth/register`; después, login automático (el contrato dice «El cliente debe hacer login después»), auto-unlock y entrada en `/app`, el mismo camino que el login. La política de ≥12 caracteres se valida solo en cliente (ADR-008.7) y se pide confirmación de la Master Password porque no hay recuperación posible.
+4. **Back link «Volver» a `/`** en `/login` y `/register`, más enlaces cruzados entre ambas páginas (UX §19). No se añade «¿Olvidaste tu contraseña?»: no existe endpoint ni puede existir en un modelo zero-knowledge (§29.6).
+5. **El mensaje zero-knowledge del login pasa a un `InfoTip`** (botón `info` con `aria-expanded`/`aria-describedby` y contenido con `role="tooltip"`), reutilizado en el registro.
+6. **Logos con fallback**: header, hero, tarjetas de auth y favicon apuntan a `frontend/public/brand/logo-wordmark.png`, `frontend/public/brand/logo-icon.png` (también como favicon) — la imagen solo se muestra tras su evento `load`; mientras tanto se ve la marca tipográfica actual, así que no hay imágenes rotas cuando los ficheros aún no existen. Los nombres de fichero los fija este ADR y los sube el usuario.
+7. **`/docs` sigue fuera de alcance** (§29.6).
+
+### Consecuencias
+
+- `app.routes.spec.ts` actualiza sus aserciones de `''`/`**` (antes `→ /app`): el contrato de rutas de ADR-017.3 queda modificado por este ADR.
+- Un registro que consigue el 201 pero falla el login posterior deja la cuenta creada: el reintento recibe 409 y el mensaje invita a iniciar sesión, que es el camino de recuperación natural.
+- Los slots de logo son progresivos: sin los ficheros la app se ve completa con la marca tipográfica; al subirlos aparecen sin tocar código.
+
 ## Decisiones iniciales pendientes
 
 - ADR-006 — Sesiones / cookies / tokens (resuelto en ADR-002, punto 5)
